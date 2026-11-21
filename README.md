@@ -4,3 +4,12 @@ A small predictive maintenance node built from an ESP32, an MPU6050 and an OLED.
 
 All of the processing happens on the ESP32. There is no cloud service, no PC and no pre-trained model. The firmware is written in C on ESP-IDF 6.1 and FreeRTOS, and the FFT, the anomaly model and both device drivers are written from scratch.
 
+## Parts
+
+| Part | Notes |
+|---|---|
+| ESP32 DevKit V1 (30 pin) | Any ESP32-WROOM-32 board works |
+| MPU6050 module (GY-521) | MPU6500 clones sold as MPU6050 are detected and supported |
+| OLED 128x64, 0.96 inch, I2C, SSD1306 | The 4 pin version: GND, VCC, SCL, SDA |
+| Breadboard, 8 jumper wires, USB data cable | A charge-only USB cable will not work |
+
