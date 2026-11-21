@@ -13,3 +13,15 @@ All of the processing happens on the ESP32. There is no cloud service, no PC and
 | OLED 128x64, 0.96 inch, I2C, SSD1306 | The 4 pin version: GND, VCC, SCL, SDA |
 | Breadboard, 8 jumper wires, USB data cable | A charge-only USB cable will not work |
 
+## Wiring
+
+Disconnect USB before wiring. Both modules share the same two I2C lines.
+
+| ESP32 pin | MPU6050 pin | OLED pin | Purpose |
+|---|---|---|---|
+| **3V3** | VCC | VCC | 3.3 V supply |
+| **GND** | GND | GND | Common ground |
+| **D21** (GPIO21) | SDA | SDA | I2C data |
+| **D22** (GPIO22) | SCL | SCL | I2C clock |
+| not connected | XDA, XCL, AD0, INT | | Not used |
+
