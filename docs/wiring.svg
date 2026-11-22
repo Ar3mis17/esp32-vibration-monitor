@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" font-family="Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-label="Wiring: ESP32 D22 to SCL, D21 to SDA, GND to GND and 3V3 to VCC on both modules">
+<rect width="900" height="520" rx="14" fill="#fff"/>
+<rect x="40" y="50" width="210" height="420" rx="10" fill="#23272e"/>
+<text x="145.0" y="256.0" text-anchor="middle" font-size="19" font-weight="600" fill="#fff">ESP32 DevKit V1</text>
+<text x="145.0" y="278.0" text-anchor="middle" font-size="13" fill="#dfe3e8">30 pin, USB at the bottom</text>
+<rect x="115" y="458" width="60" height="26" rx="4" fill="#aeb4bc"/><text x="145" y="476" text-anchor="middle" font-size="12" fill="#23272e">USB</text>
+<rect x="640" y="50" width="220" height="230" rx="10" fill="#1d4f91"/>
+<text x="775" y="161" text-anchor="middle" font-size="19" font-weight="600" fill="#fff">MPU6050</text>
+<text x="775" y="183" text-anchor="middle" font-size="13" fill="#dfe3e8">GY-521, 0x68</text>
+<rect x="640" y="320" width="220" height="150" rx="10" fill="#123a5c"/>
+<text x="775" y="391" text-anchor="middle" font-size="19" font-weight="600" fill="#fff">OLED 128x64</text>
+<text x="775" y="413" text-anchor="middle" font-size="13" fill="#dfe3e8">SSD1306, 0x3C</text>
+<path d="M250 110H330M330 110V411M330 127H640M330 411H640" fill="none" stroke="#fff" stroke-width="8"/>
+<path d="M250 110H330M330 110V411M330 127H640M330 411H640" fill="none" stroke="#d9730d" stroke-width="3.5" stroke-linecap="round"/>
+<circle cx="330" cy="127" r="6" fill="#d9730d"/>
+<circle cx="250" cy="110" r="5" fill="#e8b93c"/><text x="238" y="115" text-anchor="end" font-size="15" font-weight="600" fill="#fff">D22</text>
+<path d="M250 160H385M385 153V444M385 153H640M385 444H640" fill="none" stroke="#fff" stroke-width="8"/>
+<path d="M250 160H385M385 153V444M385 153H640M385 444H640" fill="none" stroke="#257de0" stroke-width="3.5" stroke-linecap="round"/>
+<circle cx="385" cy="160" r="6" fill="#257de0"/>
+<circle cx="250" cy="160" r="5" fill="#e8b93c"/><text x="238" y="165" text-anchor="end" font-size="15" font-weight="600" fill="#fff">D21</text>
+<path d="M250 370H440M440 101V370M440 101H640M440 345H640" fill="none" stroke="#fff" stroke-width="8"/>
+<path d="M250 370H440M440 101V370M440 101H640M440 345H640" fill="none" stroke="#23272e" stroke-width="3.5" stroke-linecap="round"/>
+<circle cx="440" cy="345" r="6" fill="#23272e"/>
+<circle cx="250" cy="370" r="5" fill="#e8b93c"/><text x="238" y="375" text-anchor="end" font-size="15" font-weight="600" fill="#fff">GND</text>
+<path d="M250 420H495M495 75V420M495 75H640M495 378H640" fill="none" stroke="#fff" stroke-width="8"/>
+<path d="M250 420H495M495 75V420M495 75H640M495 378H640" fill="none" stroke="#d03030" stroke-width="3.5" stroke-linecap="round"/>
+<circle cx="495" cy="378" r="6" fill="#d03030"/>
+<circle cx="250" cy="420" r="5" fill="#e8b93c"/><text x="238" y="425" text-anchor="end" font-size="15" font-weight="600" fill="#fff">3V3</text>
+<circle cx="640" cy="75" r="5" fill="#e8b93c"/><text x="652" y="80" font-size="13" fill="#fff">VCC</text>
+<circle cx="640" cy="101" r="5" fill="#e8b93c"/><text x="652" y="106" font-size="13" fill="#fff">GND</text>
+<circle cx="640" cy="127" r="5" fill="#e8b93c"/><text x="652" y="132" font-size="13" fill="#fff">SCL</text>
+<circle cx="640" cy="153" r="5" fill="#e8b93c"/><text x="652" y="158" font-size="13" fill="#fff">SDA</text>
+<circle cx="640" cy="179" r="5" fill="#8b95a1"/><text x="652" y="184" font-size="13" fill="#a9bdd6">XDA</text>
+<circle cx="640" cy="205" r="5" fill="#8b95a1"/><text x="652" y="210" font-size="13" fill="#a9bdd6">XCL</text>
+<circle cx="640" cy="231" r="5" fill="#8b95a1"/><text x="652" y="236" font-size="13" fill="#a9bdd6">AD0</text>
+<circle cx="640" cy="257" r="5" fill="#8b95a1"/><text x="652" y="262" font-size="13" fill="#a9bdd6">INT</text>
+<circle cx="640" cy="345" r="5" fill="#e8b93c"/><text x="652" y="350" font-size="13" fill="#fff">GND</text>
+<circle cx="640" cy="378" r="5" fill="#e8b93c"/><text x="652" y="383" font-size="13" fill="#fff">VCC</text>
+<circle cx="640" cy="411" r="5" fill="#e8b93c"/><text x="652" y="416" font-size="13" fill="#fff">SCL</text>
+<circle cx="640" cy="444" r="5" fill="#e8b93c"/><text x="652" y="449" font-size="13" fill="#fff">SDA</text>
+<text x="860" y="300" text-anchor="end" font-size="13" fill="#666">XDA, XCL, AD0 and INT stay unconnected</text>
+<rect x="262" y="495" width="22" height="4" fill="#d03030"/><text x="290" y="502" font-size="13" fill="#444">3V3 3.3 V</text>
+<rect x="387" y="495" width="22" height="4" fill="#23272e"/><text x="415" y="502" font-size="13" fill="#444">GND ground</text>
+<rect x="512" y="495" width="22" height="4" fill="#257de0"/><text x="540" y="502" font-size="13" fill="#444">SDA data</text>
+<rect x="637" y="495" width="22" height="4" fill="#d9730d"/><text x="665" y="502" font-size="13" fill="#444">SCL clock</text>
+</svg>
