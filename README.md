@@ -35,3 +35,5 @@ Disconnect USB before wiring. Both modules share the same two I2C lines.
 
 The two modules can share the bus because their addresses differ: 0x68 for the MPU6050 and 0x3C for the OLED. The BOOT button and the blue LED used by this project are already on the board.
 
+**Mounting.** The sensor must move with the machine. Fix it firmly to the housing, close to a bearing, with screws or thin double-sided tape. Foam tape and loose wires absorb the vibration you want to measure. Mount it only on the outside of the machine and never near rotating parts or exposed mains.
+
