@@ -27,3 +27,11 @@ static esp_err_t rd(uint8_t reg, uint8_t *buf, size_t len)
     return i2c_master_transmit_receive(dev, &reg, 1, buf, len, TIMEOUT_MS);
 }
 
+static esp_err_t fifo_restart(void)
+{
+    ESP_RETURN_ON_ERROR(wr(FIFO_EN, 0), TAG, "fifo");
+    ESP_RETURN_ON_ERROR(wr(USER_CTRL, 0x04), TAG, "fifo"); // reset
+    ESP_RETURN_ON_ERROR(wr(USER_CTRL, 0x40), TAG, "fifo"); // enable
+    return wr(FIFO_EN, 0x08);                              // accelerometer only
+}
+
