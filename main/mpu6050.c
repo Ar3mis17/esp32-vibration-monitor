@@ -35,3 +35,28 @@ static esp_err_t fifo_restart(void)
     return wr(FIFO_EN, 0x08);                              // accelerometer only
 }
 
+esp_err_t mpu6050_init(i2c_master_bus_handle_t bus)
+{
+    if (!dev) {
+        uint8_t addr = i2c_master_probe(bus, 0x68, TIMEOUT_MS) == ESP_OK ? 0x68 : 0x69; // AD0 low or high
+        esp_err_t err = i2c_master_probe(bus, addr, TIMEOUT_MS);
+        if (err != ESP_OK)
+            return err;
+        i2c_device_config_t cfg = {.device_address = addr, .scl_speed_hz = 400000};
+        ESP_RETURN_ON_ERROR(i2c_master_bus_add_device(bus, &cfg, &dev), TAG, "add device");
+    }
+    uint8_t id;
+    ESP_RETURN_ON_ERROR(wr(PWR_MGMT_1, 0x80), TAG, "reset");
+    vTaskDelay(pdMS_TO_TICKS(100));
+    ESP_RETURN_ON_ERROR(rd(WHO_AM_I, &id, 1), TAG, "who am i");
+    ESP_RETURN_ON_ERROR(wr(PWR_MGMT_1, 0x01), TAG, "clock");    // gyro PLL, steadier than the RC oscillator
+    vTaskDelay(pdMS_TO_TICKS(50));
+    ESP_RETURN_ON_ERROR(wr(CONFIG, 0x01), TAG, "dlpf");         // 184 Hz low-pass against aliasing
+    ESP_RETURN_ON_ERROR(wr(SMPLRT_DIV, 0), TAG, "rate");        // 1 kHz
+    ESP_RETURN_ON_ERROR(wr(ACCEL_CONFIG, 0x10), TAG, "range");  // +-8 g
+    ESP_RETURN_ON_ERROR(wr(INT_ENABLE, 0x10), TAG, "int");      // latch the overflow flag
+    ESP_RETURN_ON_ERROR(fifo_restart(), TAG, "fifo");
+    ESP_LOGI(TAG, "ready, WHO_AM_I=0x%02x", id);
+    return ESP_OK;
+}
+
