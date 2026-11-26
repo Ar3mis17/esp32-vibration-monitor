@@ -54,6 +54,8 @@ esp_err_t mpu6050_init(i2c_master_bus_handle_t bus)
     ESP_RETURN_ON_ERROR(wr(CONFIG, 0x01), TAG, "dlpf");         // 184 Hz low-pass against aliasing
     ESP_RETURN_ON_ERROR(wr(SMPLRT_DIV, 0), TAG, "rate");        // 1 kHz
     ESP_RETURN_ON_ERROR(wr(ACCEL_CONFIG, 0x10), TAG, "range");  // +-8 g
+    if (id != 0x68) // MPU-6500 family, often sold as MPU6050, filters the accelerometer separately
+        ESP_RETURN_ON_ERROR(wr(ACCEL_CONFIG2, 0x01), TAG, "dlpf2");
     ESP_RETURN_ON_ERROR(wr(INT_ENABLE, 0x10), TAG, "int");      // latch the overflow flag
     ESP_RETURN_ON_ERROR(fifo_restart(), TAG, "fifo");
     ESP_LOGI(TAG, "ready, WHO_AM_I=0x%02x", id);
