@@ -68,6 +68,8 @@ int mpu6050_read(vib_sample_t *out, int max)
     uint8_t st, c[2];
     if (rd(INT_STATUS, &st, 1) != ESP_OK || rd(FIFO_COUNT, c, 2) != ESP_OK)
         return MPU_ERROR;
+    if (st & 0x10) // samples are no longer aligned to 6 bytes, so start over
+        return fifo_restart() == ESP_OK ? MPU_OVERFLOW : MPU_ERROR;
 
     int n = (c[0] << 8 | c[1]) / 6;
     if (n > max)
