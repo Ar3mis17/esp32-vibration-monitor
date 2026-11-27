@@ -15,3 +15,16 @@ typedef struct {
     float x, y, z; // g
 } vib_sample_t;
 
+typedef struct {
+    float spec[VIB_BIN_HI];  // mean-square acceleration per bin, g^2, summed over axes
+    float feat[VIB_FEATS];
+    float rms_g;
+    float vel_mm_s;          // velocity RMS, 10 to 199 Hz
+    float peak_hz;
+    float kurtosis;          // E|a|^4 / (E|a|^2)^2
+    float crest;
+} vib_result_t;
+
+void vib_init(void);
+void vib_analyze(const vib_sample_t win[VIB_N], float fs, vib_result_t *out);
+
