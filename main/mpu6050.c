@@ -62,3 +62,27 @@ esp_err_t mpu6050_init(i2c_master_bus_handle_t bus)
     return ESP_OK;
 }
 
+int mpu6050_read(vib_sample_t *out, int max)
+{
+    static uint8_t buf[MPU_BURST * 6];
+    uint8_t st, c[2];
+    if (rd(INT_STATUS, &st, 1) != ESP_OK || rd(FIFO_COUNT, c, 2) != ESP_OK)
+        return MPU_ERROR;
+
+    int n = (c[0] << 8 | c[1]) / 6;
+    if (n > max)
+        n = max;
+    if (n > MPU_BURST)
+        n = MPU_BURST;
+    if (n == 0)
+        return 0;
+    if (rd(FIFO_DATA, buf, n * 6) != ESP_OK)
+        return MPU_ERROR;
+    for (int i = 0; i < n; i++) {
+        const uint8_t *b = &buf[i * 6];
+        out[i].x = (int16_t)(b[0] << 8 | b[1]) / 4096.0f;
+        out[i].y = (int16_t)(b[2] << 8 | b[3]) / 4096.0f;
+        out[i].z = (int16_t)(b[4] << 8 | b[5]) / 4096.0f;
+    }
+    return n;
+}
