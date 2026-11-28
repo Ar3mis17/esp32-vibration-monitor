@@ -18,3 +18,33 @@ void vib_init(void)
         hann[i] = 0.5f - 0.5f * cosf(2 * PI * i / VIB_N);
 }
 
+// In-place radix-2 decimation-in-time FFT.
+static void fft(float *re, float *im)
+{
+    for (int i = 1, j = 0; i < VIB_N; i++) {
+        int bit = VIB_N >> 1;
+        for (; j & bit; bit >>= 1)
+            j ^= bit;
+        j ^= bit;
+        if (i < j) {
+            float t = re[i]; re[i] = re[j]; re[j] = t;
+            t = im[i]; im[i] = im[j]; im[j] = t;
+        }
+    }
+    for (int len = 2; len <= VIB_N; len <<= 1) {
+        int half = len / 2, step = VIB_N / len;
+        for (int i = 0; i < VIB_N; i += len) {
+            for (int k = 0; k < half; k++) {
+                int a = i + k, b = a + half;
+                float wr = cos_t[k * step], wi = -sin_t[k * step];
+                float tr = re[b] * wr - im[b] * wi;
+                float ti = re[b] * wi + im[b] * wr;
+                re[b] = re[a] - tr;
+                im[b] = im[a] - ti;
+                re[a] += tr;
+                im[a] += ti;
+            }
+        }
+    }
+}
+
