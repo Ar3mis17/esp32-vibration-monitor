@@ -94,5 +94,10 @@ void vib_analyze(const vib_sample_t win[VIB_N], float fs, vib_result_t *out)
     out->rms_g = sqrtf(m2);
     out->kurtosis = m4 / (m2 * m2);
     out->crest = sqrtf(peak2 / m2);
+
+    memset(out->spec, 0, sizeof(out->spec));
+    add_power(re, im, out->spec);
+    add_power(zr, zi, out->spec);
+
 }
 
