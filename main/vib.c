@@ -48,3 +48,15 @@ static void fft(float *re, float *im)
     }
 }
 
+// Adds the one-sided power of both real signals packed in re + j*im.
+// |X[k]|^2 + |Y[k]|^2 = (|Z[k]|^2 + |Z[N-k]|^2) / 2, so no unpacking is needed.
+static void add_power(float *re, float *im, float *spec)
+{
+    const float scale = 1.0f / (0.375f * VIB_N * VIB_N); // Hann: sum(w^2) = 3N/8
+    fft(re, im);
+    for (int k = 1; k < VIB_BIN_HI; k++) {
+        int m = VIB_N - k;
+        spec[k] += scale * (re[k] * re[k] + im[k] * im[k] + re[m] * re[m] + im[m] * im[m]);
+    }
+}
+
