@@ -60,3 +60,39 @@ static void add_power(float *re, float *im, float *spec)
     }
 }
 
+void vib_analyze(const vib_sample_t win[VIB_N], float fs, vib_result_t *out)
+{
+    static float re[VIB_N], im[VIB_N], zr[VIB_N], zi[VIB_N];
+    const float tiny = 1e-12f; // keeps log and division finite if the sensor freezes
+
+    float mx = 0, my = 0, mz = 0;
+    for (int i = 0; i < VIB_N; i++) {
+        mx += win[i].x;
+        my += win[i].y;
+        mz += win[i].z;
+    }
+    mx /= VIB_N;
+    my /= VIB_N;
+    mz /= VIB_N;
+
+    // Subtracting the mean removes gravity, whatever way up the sensor is mounted.
+    float m2 = 0, m4 = 0, peak2 = 0;
+    for (int i = 0; i < VIB_N; i++) {
+        float x = win[i].x - mx, y = win[i].y - my, z = win[i].z - mz;
+        float a2 = x * x + y * y + z * z;
+        m2 += a2;
+        m4 += a2 * a2;
+        if (a2 > peak2)
+            peak2 = a2;
+        re[i] = x * hann[i];
+        im[i] = y * hann[i];
+        zr[i] = z * hann[i];
+        zi[i] = 0;
+    }
+    m2 = m2 / VIB_N + tiny;
+    m4 = m4 / VIB_N + tiny * tiny;
+    out->rms_g = sqrtf(m2);
+    out->kurtosis = m4 / (m2 * m2);
+    out->crest = sqrtf(peak2 / m2);
+}
+
