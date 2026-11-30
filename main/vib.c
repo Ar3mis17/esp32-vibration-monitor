@@ -110,5 +110,27 @@ void vib_analyze(const vib_sample_t win[VIB_N], float fs, vib_result_t *out)
     add_power(re, im, out->spec);
     add_power(zr, zi, out->spec);
 
+    const float *p = out->spec;
+    const float df = fs / VIB_N;
+    float total = tiny, moment = 0, vel2 = 0;
+    int top = VIB_BIN_LO;
+    for (int b = 0; b < BANDS; b++) {
+        float e = tiny;
+        for (int k = band_edge[b]; k < band_edge[b + 1]; k++) {
+            float f = k * df;
+            e += p[k];
+            moment += k * p[k];
+            if (f >= 10)
+                vel2 += p[k] / (4 * PI * PI * f * f);
+            if (p[k] > p[top])
+                top = k;
+        }
+        total += e;
+        out->feat[b] = logf(e);
+    }
+    out->feat[F_CENTROID] = moment / total; // in bins, so refining fs does not shift it
+    out->feat[F_IMPULSE] = logf(out->kurtosis);
+    out->vel_mm_s = sqrtf(vel2) * G_MM_S2;
+
 }
 
