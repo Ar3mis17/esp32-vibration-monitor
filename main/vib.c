@@ -6,6 +6,17 @@
 #define PI 3.14159265f
 #define G_MM_S2 9806.65f
 
+// Edges in FFT bins (1.95 Hz each). Chosen so 25, 50, 100 and 150 Hz fall
+// inside a band; a tone sitting on an edge would flicker between two bands.
+static const int band_edge[] = {VIB_BIN_LO, 10, 20, 36, 60, 80, VIB_BIN_HI};
+#define BANDS 6
+#define F_CENTROID 6
+#define F_IMPULSE 7
+
+const char *const vib_feat_name[VIB_FEATS] = {
+    "6-20Hz", "20-39Hz", "39-70Hz", "70-117Hz", "117-156Hz", "156-199Hz", "freq shift", "impulse",
+};
+
 static float cos_t[VIB_N / 2], sin_t[VIB_N / 2], hann[VIB_N];
 
 void vib_init(void)

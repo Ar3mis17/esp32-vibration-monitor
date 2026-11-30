@@ -25,6 +25,8 @@ typedef struct {
     float crest;
 } vib_result_t;
 
+extern const char *const vib_feat_name[VIB_FEATS];
+
 void vib_init(void);
 void vib_analyze(const vib_sample_t win[VIB_N], float fs, vib_result_t *out);
 
