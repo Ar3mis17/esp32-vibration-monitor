@@ -132,5 +132,16 @@ void vib_analyze(const vib_sample_t win[VIB_N], float fs, vib_result_t *out)
     out->feat[F_IMPULSE] = logf(out->kurtosis);
     out->vel_mm_s = sqrtf(vel2) * G_MM_S2;
 
+    // Parabola through the log peak gives sub-bin frequency resolution.
+    float shift = 0;
+    if (top + 1 < VIB_BIN_HI) {
+        float a = logf(p[top - 1] + tiny), b = logf(p[top] + tiny), c = logf(p[top + 1] + tiny);
+        float curve = a - 2 * b + c;
+        if (curve < -1e-6f)
+            shift = 0.5f * (a - c) / curve;
+        if (shift < -1 || shift > 1)
+            shift = 0;
+    }
+    out->peak_hz = (top + shift) * df;
 }
 
