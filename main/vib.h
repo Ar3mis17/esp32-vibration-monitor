@@ -25,8 +25,33 @@ typedef struct {
     float crest;
 } vib_result_t;
 
+#define VIB_FIT_WINDOWS 120 // estimate mean and covariance
+#define VIB_CAL_WINDOWS 40  // held out: check the threshold on unseen windows
+#define VIB_SETTLE_WINDOWS 8 // ignore the shake from pressing the button
+#define VIB_MODEL_VERSION 1 // bump when features or layout change
+
+typedef struct {
+    uint32_t version;
+    float mean[VIB_FEATS], sd[VIB_FEATS];
+    float chol[VIB_FEATS][VIB_FEATS]; // Cholesky factor of the feature correlation
+    float threshold;                  // limit on squared Mahalanobis distance
+} vib_model_t;
+
+typedef struct {
+    int n;
+    float mean[VIB_FEATS], cov[VIB_FEATS][VIB_FEATS];
+    float worst;
+    vib_model_t model;
+} vib_trainer_t;
+
+typedef enum { VIB_TRAINING, VIB_TRAINED, VIB_UNSTABLE } vib_train_t;
+
 extern const char *const vib_feat_name[VIB_FEATS];
 
 void vib_init(void);
 void vib_analyze(const vib_sample_t win[VIB_N], float fs, vib_result_t *out);
+
+void vib_train_start(vib_trainer_t *t);
+vib_train_t vib_train_add(vib_trainer_t *t, const float feat[VIB_FEATS]);
+int vib_train_percent(const vib_trainer_t *t);
 
