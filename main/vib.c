@@ -145,3 +145,14 @@ void vib_analyze(const vib_sample_t win[VIB_N], float fs, vib_result_t *out)
     out->peak_hz = (top + shift) * df;
 }
 
+void vib_train_start(vib_trainer_t *t)
+{
+    memset(t, 0, sizeof(*t));
+    t->n = -VIB_SETTLE_WINDOWS;
+}
+
+int vib_train_percent(const vib_trainer_t *t)
+{
+    return t->n <= 0 ? 0 : 100 * t->n / (VIB_FIT_WINDOWS + VIB_CAL_WINDOWS);
+}
+
