@@ -17,6 +17,13 @@ const char *const vib_feat_name[VIB_FEATS] = {
     "6-20Hz", "20-39Hz", "39-70Hz", "70-117Hz", "117-156Hz", "156-199Hz", "freq shift", "impulse",
 };
 
+// Changes smaller than this are normal machine drift, however steady the baseline was.
+static const float sd_floor[VIB_FEATS] = {.05f, .05f, .05f, .05f, .05f, .05f, .25f, .05f};
+
+// 99.9 % prediction limit of Hotelling's T^2 for 8 features and 120 training windows:
+// p(n+1)(n-1) / (n(n-p)) * F(0.999; p, n-p)
+#define T2_LIMIT 30.6f
+
 static float cos_t[VIB_N / 2], sin_t[VIB_N / 2], hann[VIB_N];
 
 void vib_init(void)
@@ -154,5 +161,28 @@ void vib_train_start(vib_trainer_t *t)
 int vib_train_percent(const vib_trainer_t *t)
 {
     return t->n <= 0 ? 0 : 100 * t->n / (VIB_FIT_WINDOWS + VIB_CAL_WINDOWS);
+}
+
+static void fit(vib_trainer_t *t)
+{
+    vib_model_t *m = &t->model;
+    m->version = VIB_MODEL_VERSION;
+    m->threshold = T2_LIMIT;
+    for (int i = 0; i < VIB_FEATS; i++) {
+        m->mean[i] = t->mean[i];
+        m->sd[i] = fmaxf(sqrtf(t->cov[i][i] / (t->n - 1)), sd_floor[i]);
+    }
+    // Cholesky of the correlation matrix. The ridge keeps it positive definite
+    // when features move together.
+    for (int i = 0; i < VIB_FEATS; i++) {
+        for (int j = 0; j <= i; j++) {
+            float s = t->cov[i][j] / (t->n - 1) / (m->sd[i] * m->sd[j]);
+            if (i == j)
+                s = 1.01f; // unit variance plus ridge, also where sd_floor applied
+            for (int k = 0; k < j; k++)
+                s -= m->chol[i][k] * m->chol[j][k];
+            m->chol[i][j] = i == j ? sqrtf(fmaxf(s, 1e-4f)) : s / m->chol[j][j];
+        }
+    }
 }
 
