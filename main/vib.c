@@ -238,3 +238,13 @@ float vib_score(const vib_model_t *m, const float feat[VIB_FEATS], int *cause, f
     return d2 / m->threshold;
 }
 
+bool vib_alarm_update(vib_alarm_t *a, float score)
+{
+    if ((score > 1) == a->on) {
+        a->streak = 0;
+    } else if (++a->streak >= 3) {
+        a->on = !a->on;
+        a->streak = 0;
+    }
+    return a->on;
+}

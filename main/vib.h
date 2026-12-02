@@ -46,6 +46,11 @@ typedef struct {
 
 typedef enum { VIB_TRAINING, VIB_TRAINED, VIB_UNSTABLE } vib_train_t;
 
+typedef struct {
+    int streak;
+    bool on;
+} vib_alarm_t;
+
 extern const char *const vib_feat_name[VIB_FEATS];
 
 void vib_init(void);
@@ -59,3 +64,5 @@ int vib_train_percent(const vib_trainer_t *t);
 // *cause is the feature furthest from its baseline, *sigma its signed z-score.
 float vib_score(const vib_model_t *m, const float feat[VIB_FEATS], int *cause, float *sigma);
 
+// Debounce: three windows in a row must disagree with the current state to flip it.
+bool vib_alarm_update(vib_alarm_t *a, float score);
