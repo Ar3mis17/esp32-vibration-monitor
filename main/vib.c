@@ -186,6 +186,39 @@ static void fit(vib_trainer_t *t)
     }
 }
 
+vib_train_t vib_train_add(vib_trainer_t *t, const float feat[VIB_FEATS])
+{
+    if (++t->n <= 0)
+        return VIB_TRAINING;
+
+    if (t->n <= VIB_FIT_WINDOWS) { // Welford's running mean and covariance
+        float d[VIB_FEATS];
+        for (int i = 0; i < VIB_FEATS; i++) {
+            d[i] = feat[i] - t->mean[i];
+            t->mean[i] += d[i] / t->n;
+        }
+        for (int i = 0; i < VIB_FEATS; i++)
+            for (int j = 0; j <= i; j++)
+                t->cov[i][j] += d[i] * (feat[j] - t->mean[j]);
+        if (t->n == VIB_FIT_WINDOWS)
+            fit(t);
+        return VIB_TRAINING;
+    }
+
+    int cause;
+    float sigma;
+    t->worst = fmaxf(t->worst, vib_score(&t->model, feat, &cause, &sigma) * T2_LIMIT);
+    if (t->n < VIB_FIT_WINDOWS + VIB_CAL_WINDOWS)
+        return VIB_TRAINING;
+
+    // The held-out windows came from the same machine. If they look foreign, the
+    // machine was changing during training and the baseline is not worth keeping.
+    if (t->worst > 3 * T2_LIMIT)
+        return VIB_UNSTABLE;
+    t->model.threshold = fmaxf(T2_LIMIT, 1.3f * t->worst);
+    return VIB_TRAINED;
+}
+
 float vib_score(const vib_model_t *m, const float feat[VIB_FEATS], int *cause, float *sigma)
 {
     float y[VIB_FEATS], d2 = 0;
