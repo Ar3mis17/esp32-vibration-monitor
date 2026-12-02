@@ -186,3 +186,22 @@ static void fit(vib_trainer_t *t)
     }
 }
 
+float vib_score(const vib_model_t *m, const float feat[VIB_FEATS], int *cause, float *sigma)
+{
+    float y[VIB_FEATS], d2 = 0;
+    *cause = 0;
+    *sigma = 0;
+    for (int i = 0; i < VIB_FEATS; i++) {
+        float z = (feat[i] - m->mean[i]) / m->sd[i];
+        if (fabsf(z) > fabsf(*sigma)) {
+            *cause = i;
+            *sigma = z;
+        }
+        for (int k = 0; k < i; k++) // forward substitution: y = L^-1 z
+            z -= m->chol[i][k] * y[k];
+        y[i] = z / m->chol[i][i];
+        d2 += y[i] * y[i];
+    }
+    return d2 / m->threshold;
+}
+

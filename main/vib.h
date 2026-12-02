@@ -55,3 +55,7 @@ void vib_train_start(vib_trainer_t *t);
 vib_train_t vib_train_add(vib_trainer_t *t, const float feat[VIB_FEATS]);
 int vib_train_percent(const vib_trainer_t *t);
 
+// Returns squared distance / threshold, so above 1 is anomalous.
+// *cause is the feature furthest from its baseline, *sigma its signed z-score.
+float vib_score(const vib_model_t *m, const float feat[VIB_FEATS], int *cause, float *sigma);
+
