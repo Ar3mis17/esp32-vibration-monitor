@@ -38,3 +38,16 @@ esp_err_t ssd1306_init(i2c_master_bus_handle_t bus)
     return i2c_master_transmit(dev, setup, sizeof(setup), TIMEOUT_MS);
 }
 
+esp_err_t ssd1306_flush(void)
+{
+    // One transaction per 8-pixel page (about 3 ms), so the sensor task can take
+    // the bus in between instead of waiting for a whole 25 ms frame.
+    for (int page = 0; page < SCREEN_H / 8; page++) {
+        uint8_t b[7 + SCREEN_W] = {0x80, 0xB0 | page, 0x80, 0x00, 0x80, 0x10, 0x40};
+        memcpy(b + 7, screen_fb[page], SCREEN_W);
+        esp_err_t err = i2c_master_transmit(dev, b, sizeof(b), TIMEOUT_MS);
+        if (err != ESP_OK)
+            return err;
+    }
+    return ESP_OK;
+}
