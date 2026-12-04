@@ -55,6 +55,14 @@ void screen_draw_main(const status_t *s)
     char line[40];
     memset(screen_fb, 0, sizeof(screen_fb));
 
+    if (s->state == ST_NO_SENSOR) {
+        text(1, 0, "MPU6050 NOT FOUND");
+        text(3, 0, "Check wiring:");
+        text(4, 0, "SDA=D21  SCL=D22");
+        text(5, 0, "VCC=3V3  GND=GND");
+        return;
+    }
+
     switch (s->state) {
     case ST_LEARNING:
         snprintf(line, sizeof(line), "LEARNING %d%%", s->progress);
