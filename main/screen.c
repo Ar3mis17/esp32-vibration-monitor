@@ -50,3 +50,31 @@ static void text(int row, int x, const char *s)
             memcpy(&screen_fb[row][x], font[*s - 0x20], 5);
 }
 
+void screen_draw_main(const status_t *s)
+{
+    char line[40];
+    memset(screen_fb, 0, sizeof(screen_fb));
+
+    switch (s->state) {
+    case ST_LEARNING:
+        snprintf(line, sizeof(line), "LEARNING %d%%", s->progress);
+        text(1, 0, "keep machine running");
+        break;
+    case ST_UNSTABLE:
+        snprintf(line, sizeof(line), "BASELINE UNSTABLE");
+        text(1, 0, "hold BOOT to retry");
+        break;
+    case ST_HEALTHY:
+        snprintf(line, sizeof(line), "HEALTHY  %.2f", s->score);
+        break;
+    case ST_ALARM:
+        snprintf(line, sizeof(line), "ANOMALY  %.1f", s->score);
+        break;
+    default:
+        snprintf(line, sizeof(line), "NO BASELINE");
+        text(1, 0, "hold BOOT to learn");
+        break;
+    }
+    text(0, 2, line);
+}
+
