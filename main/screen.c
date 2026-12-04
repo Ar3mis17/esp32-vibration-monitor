@@ -50,6 +50,12 @@ static void text(int row, int x, const char *s)
             memcpy(&screen_fb[row][x], font[*s - 0x20], 5);
 }
 
+static void vline(int x, int top, int bottom)
+{
+    for (int y = top; y <= bottom; y++)
+        screen_fb[y / 8][x] |= 1 << (y % 8);
+}
+
 void screen_draw_main(const status_t *s)
 {
     char line[40];
@@ -94,5 +100,14 @@ void screen_draw_main(const status_t *s)
         text(1, 0, line);
     }
 
+    // Spectrum, one pixel column per bin, 0.3 to 300 mg on a log scale. The
+    // sensor's own noise is about 1 mg per bin, so it stays near the bottom.
+    for (int k = VIB_BIN_LO; k < VIB_BIN_HI; k++) {
+        float db = 10 * log10f(s->r.spec[k] + 1e-12f) + 70;
+        int h = db < 0 ? 0 : db > 60 ? 36 : (int)(db * 0.6f);
+        vline(k - VIB_BIN_LO, 54 - h, 54);
+    }
+    snprintf(line, sizeof(line), "peak %.1f Hz", s->r.peak_hz);
+    text(7, 0, line);
 }
 
