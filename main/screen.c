@@ -84,5 +84,15 @@ void screen_draw_main(const status_t *s)
         break;
     }
     text(0, 2, line);
+    if (s->state == ST_ALARM) {
+        for (int x = 0; x < SCREEN_W; x++) // inverted title bar
+            screen_fb[0][x] ^= 0xFF;
+        snprintf(line, sizeof(line), "%s %+.0f sigma", vib_feat_name[s->cause], s->sigma);
+        text(1, 0, line);
+    } else if (s->state == ST_HEALTHY) {
+        snprintf(line, sizeof(line), "%.1fmg  %.2fmm/s", s->r.rms_g * 1000, s->r.vel_mm_s);
+        text(1, 0, line);
+    }
+
 }
 
