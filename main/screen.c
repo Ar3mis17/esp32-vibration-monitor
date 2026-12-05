@@ -107,6 +107,16 @@ void screen_draw_main(const status_t *s)
         int h = db < 0 ? 0 : db > 60 ? 36 : (int)(db * 0.6f);
         vline(k - VIB_BIN_LO, 54 - h, 54);
     }
+    // Score gauge: full height is twice the alarm limit, the notch marks the limit.
+    if (s->state == ST_HEALTHY || s->state == ST_ALARM) {
+        int h = s->score > 2 ? 36 : (int)(s->score * 18);
+        for (int x = 110; x < 122; x++) {
+            vline(x, 54 - h, 54);
+            screen_fb[36 / 8][x] ^= 1 << (36 % 8);
+        }
+        vline(107, 36, 36);
+        vline(124, 36, 36);
+    }
     snprintf(line, sizeof(line), "peak %.1f Hz", s->r.peak_hz);
     text(7, 0, line);
 }
