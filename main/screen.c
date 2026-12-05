@@ -121,3 +121,19 @@ void screen_draw_main(const status_t *s)
     text(7, 0, line);
 }
 
+void screen_draw_info(const status_t *s, const net_info_t *net)
+{
+    char line[40];
+    memset(screen_fb, 0, sizeof(screen_fb));
+    text(0, 0, "Wi-Fi dashboard");
+    text(1, 0, net->ssid);
+    snprintf(line, sizeof(line), "key %s", net->pass);
+    text(2, 0, line);
+    text(3, 0, "http://192.168.4.1");
+    snprintf(line, sizeof(line), "fs   %.1f Hz", s->fs);
+    text(5, 0, line);
+    snprintf(line, sizeof(line), "dsp  %u us", (unsigned)s->dsp_us);
+    text(6, 0, line);
+    snprintf(line, sizeof(line), "lost %u", (unsigned)s->overflows);
+    text(7, 0, line);
+}
