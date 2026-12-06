@@ -68,3 +68,29 @@ static vib_model_t learn(void)
     return t.model;
 }
 
+static void test_tone(void)
+{
+    vib_result_t r;
+    for (int i = 0; i < VIB_N; i++) { // off-bin tone on a gravity offset
+        buf[i].x = (float)(0.1 * sin(2 * PI * 61.3 * i / VIB_FS));
+        buf[i].y = 0;
+        buf[i].z = 1;
+    }
+    vib_analyze(buf, VIB_FS, &r);
+    double sum = 0;
+    for (int k = 1; k < VIB_BIN_HI; k++)
+        sum += r.spec[k];
+    CHECK(fabs(r.peak_hz - 61.3) < 0.1);
+    CHECK(fabs(r.rms_g - 0.1 / sqrt(2)) < 0.001);
+    CHECK(fabs(sqrt(sum) - 0.1 / sqrt(2)) < 0.001);  // Parseval: spectrum holds the same power
+    CHECK(fabs(r.vel_mm_s - 0.1 / sqrt(2) * 9806.65 / (2 * PI * 61.3)) < 0.03);
+    CHECK(fabs(r.crest - sqrt(2)) < 0.02 && fabs(r.kurtosis - 1.5) < 0.02);
+}
+
+int main(int argc, char **argv)
+{
+    vib_init();
+    test_tone();
+    puts("all tests passed");
+    return 0;
+}
