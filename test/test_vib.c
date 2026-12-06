@@ -52,3 +52,19 @@ static void next_window(const machine_t *m)
     }
 }
 
+static vib_model_t learn(void)
+{
+    static vib_trainer_t t;
+    vib_result_t r;
+    vib_train_t st;
+    vib_train_start(&t);
+    do {
+        next_window(&healthy);
+        vib_analyze(buf, VIB_FS, &r);
+        st = vib_train_add(&t, r.feat);
+    } while (st == VIB_TRAINING);
+    CHECK(st == VIB_TRAINED);
+    CHECK(vib_train_percent(&t) == 100);
+    return t.model;
+}
+
