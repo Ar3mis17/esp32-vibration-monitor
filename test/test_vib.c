@@ -25,3 +25,30 @@ static double gauss(void)
     return sqrt(-2 * log(uniform() + 1e-300)) * cos(2 * PI * uniform());
 }
 
+// Synthetic rotating machine: shaft tone, second harmonic, sensor noise, and
+// optional bearing impacts ringing at 140 Hz.
+typedef struct {
+    double hz, amp, harmonic, impact;
+} machine_t;
+
+static const machine_t healthy = {25, 0.050, 0.010, 0};
+static vib_sample_t buf[VIB_N];
+static double phase, since_impact;
+
+static void next_window(const machine_t *m)
+{
+    memmove(buf, buf + VIB_HOP, (VIB_N - VIB_HOP) * sizeof(buf[0]));
+    double amp = m->amp * (1 + 0.02 * gauss()); // load is never perfectly constant
+    for (int i = VIB_N - VIB_HOP; i < VIB_N; i++) {
+        phase += 2 * PI * m->hz / VIB_FS;
+        since_impact += 1 / VIB_FS;
+        if (since_impact > 1 / (3.6 * m->hz)) // a typical outer race defect rate
+            since_impact = 0;
+        double hit = m->impact * exp(-since_impact * 200) * sin(2 * PI * 140 * since_impact);
+        double tone = amp * sin(phase) + m->harmonic * sin(2 * phase);
+        buf[i].x = (float)(tone + hit + 0.006 * gauss());
+        buf[i].y = (float)(amp * cos(phase) + 0.006 * gauss());
+        buf[i].z = (float)(1 + 0.5 * hit + 0.006 * gauss());
+    }
+}
+
