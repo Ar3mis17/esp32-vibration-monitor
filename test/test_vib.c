@@ -87,10 +87,27 @@ static void test_tone(void)
     CHECK(fabs(r.crest - sqrt(2)) < 0.02 && fabs(r.kurtosis - 1.5) < 0.02);
 }
 
+static void test_orientation(void) // the same motion along another direction must look the same
+{
+    vib_result_t a, b;
+    next_window(&healthy);
+    next_window(&healthy);
+    vib_analyze(buf, VIB_FS, &a);
+    const float c = 0.6f, s = 0.8f;
+    for (int i = 0; i < VIB_N; i++) {
+        vib_sample_t v = buf[i];
+        buf[i] = (vib_sample_t){c * v.x - s * v.z, v.y, s * v.x + c * v.z};
+    }
+    vib_analyze(buf, VIB_FS, &b);
+    for (int i = 0; i < VIB_FEATS; i++)
+        CHECK(fabsf(a.feat[i] - b.feat[i]) < 0.01f);
+}
+
 int main(int argc, char **argv)
 {
     vib_init();
     test_tone();
+    test_orientation();
     puts("all tests passed");
     return 0;
 }
