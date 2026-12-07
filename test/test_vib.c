@@ -113,12 +113,31 @@ static void test_frozen_sensor(void)
     CHECK(isfinite(r.peak_hz) && isfinite(r.crest));
 }
 
+static void test_unstable_baseline_rejected(void)
+{
+    static vib_trainer_t t;
+    machine_t m = healthy;
+    vib_result_t r;
+    vib_train_t st;
+    int n = 0;
+    vib_train_start(&t);
+    do {
+        if (++n > VIB_SETTLE_WINDOWS + VIB_FIT_WINDOWS)
+            m.amp = 0.2; // the machine changes load halfway
+        next_window(&m);
+        vib_analyze(buf, VIB_FS, &r);
+        st = vib_train_add(&t, r.feat);
+    } while (st == VIB_TRAINING);
+    CHECK(st == VIB_UNSTABLE);
+}
+
 int main(int argc, char **argv)
 {
     vib_init();
     test_tone();
     test_orientation();
     test_frozen_sensor();
+    test_unstable_baseline_rejected();
     puts("all tests passed");
     return 0;
 }
