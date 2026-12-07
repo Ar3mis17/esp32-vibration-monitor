@@ -131,12 +131,22 @@ static void test_unstable_baseline_rejected(void)
     CHECK(st == VIB_UNSTABLE);
 }
 
+static void test_alarm_debounce(void)
+{
+    vib_alarm_t a = {0};
+    CHECK(!vib_alarm_update(&a, 9) && !vib_alarm_update(&a, 9));
+    CHECK(!vib_alarm_update(&a, 0)); // a single good window resets the count
+    CHECK(!vib_alarm_update(&a, 9) && !vib_alarm_update(&a, 9) && vib_alarm_update(&a, 9));
+    CHECK(vib_alarm_update(&a, 0) && vib_alarm_update(&a, 0) && !vib_alarm_update(&a, 0));
+}
+
 int main(int argc, char **argv)
 {
     vib_init();
     test_tone();
     test_orientation();
     test_frozen_sensor();
+    test_alarm_debounce();
     test_unstable_baseline_rejected();
     puts("all tests passed");
     return 0;
