@@ -103,11 +103,22 @@ static void test_orientation(void) // the same motion along another direction mu
         CHECK(fabsf(a.feat[i] - b.feat[i]) < 0.01f);
 }
 
+static void test_frozen_sensor(void)
+{
+    vib_result_t r;
+    memset(buf, 0, sizeof(buf));
+    vib_analyze(buf, VIB_FS, &r);
+    for (int i = 0; i < VIB_FEATS; i++)
+        CHECK(isfinite(r.feat[i]));
+    CHECK(isfinite(r.peak_hz) && isfinite(r.crest));
+}
+
 int main(int argc, char **argv)
 {
     vib_init();
     test_tone();
     test_orientation();
+    test_frozen_sensor();
     puts("all tests passed");
     return 0;
 }
