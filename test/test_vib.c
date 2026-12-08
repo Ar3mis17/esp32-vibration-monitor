@@ -158,6 +158,34 @@ static void test_detection(void)
     printf("healthy, 1 h simulated: %d of %d windows over the limit, %d alarms\n", over, hour, alarms);
     CHECK(alarms == 0);
 
+    static const struct {
+        const char *name;
+        machine_t m;
+        int cause;
+    } fault[] = {
+        {"imbalance, 1x tone +50 %", {25, 0.075, 0.010, 0}, 1},
+        {"misalignment, 2x tone x3", {25, 0.050, 0.030, 0}, 2},
+        {"bearing impacts, 60 mg", {25, 0.050, 0.010, 0.060}, 6}, // energy moves up to 140 Hz
+        {"speed drop 25 to 22 Hz", {22, 0.050, 0.010, 0}, -1},
+        {"machine stopped", {25, 0, 0, 0}, 6},
+    };
+    for (unsigned f = 0; f < sizeof(fault) / sizeof(fault[0]); f++) {
+        int n = 0;
+        memset(&a, 0, sizeof(a));
+        for (int i = 0; i < 4; i++)
+            next_window(&healthy);
+        float s;
+        do {
+            next_window(&fault[f].m);
+            vib_analyze(buf, VIB_FS, &r);
+            s = vib_score(&model, r.feat, &cause, &sigma);
+            n++;
+        } while (!vib_alarm_update(&a, s) && n < 100);
+        printf("%-26s alarm after %.2f s, score %.1f, cause %s %+.0f sigma\n", fault[f].name,
+               n * VIB_HOP / VIB_FS, s, vib_feat_name[cause], sigma);
+        CHECK(a.on && n <= 6);
+        CHECK(fault[f].cause < 0 || cause == fault[f].cause);
+    }
 }
 
 int main(int argc, char **argv)
