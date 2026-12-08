@@ -140,6 +140,26 @@ static void test_alarm_debounce(void)
     CHECK(vib_alarm_update(&a, 0) && vib_alarm_update(&a, 0) && !vib_alarm_update(&a, 0));
 }
 
+static void test_detection(void)
+{
+    vib_model_t model = learn();
+    vib_result_t r;
+    vib_alarm_t a = {0};
+    int cause, over = 0, alarms = 0, hour = 14063; // windows in one hour
+    float sigma;
+    for (int i = 0; i < hour; i++) {
+        next_window(&healthy);
+        vib_analyze(buf, VIB_FS, &r);
+        float s = vib_score(&model, r.feat, &cause, &sigma);
+        over += s > 1;
+        bool was = a.on;
+        alarms += vib_alarm_update(&a, s) && !was;
+    }
+    printf("healthy, 1 h simulated: %d of %d windows over the limit, %d alarms\n", over, hour, alarms);
+    CHECK(alarms == 0);
+
+}
+
 int main(int argc, char **argv)
 {
     vib_init();
@@ -148,6 +168,7 @@ int main(int argc, char **argv)
     test_frozen_sensor();
     test_alarm_debounce();
     test_unstable_baseline_rejected();
+    test_detection();
     puts("all tests passed");
     return 0;
 }
