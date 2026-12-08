@@ -188,6 +188,19 @@ static void test_detection(void)
     }
 }
 
+static void save(const char *dir, const char *name)
+{
+    char path[512];
+    snprintf(path, sizeof(path), "%s/%s.pbm", dir, name);
+    FILE *f = fopen(path, "w");
+    CHECK(f);
+    fprintf(f, "P1\n%d %d\n", SCREEN_W, SCREEN_H);
+    for (int y = 0; y < SCREEN_H; y++, fputc('\n', f))
+        for (int x = 0; x < SCREEN_W; x++)
+            fprintf(f, "%d ", screen_fb[y / 8][x] >> (y % 8) & 1);
+    fclose(f);
+}
+
 int main(int argc, char **argv)
 {
     vib_init();
