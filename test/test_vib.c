@@ -201,6 +201,28 @@ static void save(const char *dir, const char *name)
     fclose(f);
 }
 
+static void test_screen(const char *dir)
+{
+    static status_t s = {.fs = 1000, .dsp_us = 0, .progress = 42};
+    static const char *name[] = {"no_sensor", "no_model", "learning", "unstable", "healthy", "alarm"};
+    net_info_t net = {"VibMonitor-0000", "xxxxxxxxxx"};
+    vib_model_t model = learn();
+    machine_t bad = {25, 0.050, 0.010, 0.060};
+    for (int i = 0; i < 6; i++) {
+        s.state = (state_t)i;
+        for (int j = 0; j < 3; j++)
+            next_window(s.state == ST_ALARM ? &bad : &healthy);
+        vib_analyze(buf, VIB_FS, &s.r);
+        s.score = vib_score(&model, s.r.feat, &s.cause, &s.sigma);
+        screen_draw_main(&s);
+        if (dir)
+            save(dir, name[i]);
+    }
+    screen_draw_info(&s, &net);
+    if (dir)
+        save(dir, "info");
+}
+
 int main(int argc, char **argv)
 {
     vib_init();
@@ -210,6 +232,7 @@ int main(int argc, char **argv)
     test_alarm_debounce();
     test_unstable_baseline_rejected();
     test_detection();
+    test_screen(argc > 1 ? argv[1] : NULL);
     puts("all tests passed");
     return 0;
 }
