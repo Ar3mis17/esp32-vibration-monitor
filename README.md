@@ -4,6 +4,10 @@ A small predictive maintenance node built from an ESP32, an MPU6050 and an OLED.
 
 All of the processing happens on the ESP32. There is no cloud service, no PC and no pre-trained model. The firmware is written in C on ESP-IDF 6.1 and FreeRTOS, and the FFT, the anomaly model and both device drivers are written from scratch.
 
+![OLED pages: no baseline, learning, healthy and anomaly](docs/oled.png)
+
+*OLED pages, rendered by the firmware's own drawing code from simulated vibration.*
+
 ## Parts
 
 | Part | Notes |
