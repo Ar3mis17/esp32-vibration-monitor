@@ -1,0 +1,13 @@
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          gcc -std=c17 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined \
+              -Imain test/test_vib.c main/vib.c main/screen.c -lm -o test_vib
+          ./test_vib
