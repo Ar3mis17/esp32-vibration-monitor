@@ -49,3 +49,10 @@ static esp_err_t get_status(httpd_req_t *req)
     return httpd_resp_send(req, buf, n);
 }
 
+static esp_err_t post_learn(httpd_req_t *req)
+{
+    app_request_learn();
+    httpd_resp_set_status(req, "204 No Content");
+    return httpd_resp_send(req, NULL, 0);
+}
+
