@@ -43,3 +43,22 @@ The two modules can share the bus because their addresses differ: 0x68 for the M
 
 **Mounting.** The sensor must move with the machine. Fix it firmly to the housing, close to a bearing, with screws or thin double-sided tape. Foam tape and loose wires absorb the vibration you want to measure. Mount it only on the outside of the machine and never near rotating parts or exposed mains.
 
+## Tests
+
+```sh
+gcc -O2 -Imain test/test_vib.c main/vib.c main/screen.c -lm -o test_vib && ./test_vib
+```
+
+The tests check the FFT against known tones, energy conservation, independence from mounting angle, a frozen sensor, rejection of an unstable baseline, and the alarm debounce. They then train on a simulated 25 Hz machine with 6 mg of sensor noise per axis and inject faults:
+
+| Simulated case | Result |
+|---|---|
+| Healthy for one hour (14,063 windows) | 0 alarms, 4 single windows over the limit |
+| Imbalance, 1x tone +50 % | Alarm after 0.77 s, `20-39Hz` +17 sigma |
+| Misalignment, 2x tone tripled | Alarm after 0.77 s, `39-70Hz` +21 sigma |
+| Bearing impacts of 60 mg | Alarm after 0.77 s, `freq shift` +25 sigma |
+| Speed drop from 25 to 22 Hz | Alarm after 0.77 s, `freq shift` -6 sigma |
+| Machine stopped | Alarm after 0.77 s |
+
+0.77 s is the shortest time the debounce allows. These numbers come from simulation. Real machines vary more, so treat them as evidence that the algorithm works and not as field accuracy.
+
