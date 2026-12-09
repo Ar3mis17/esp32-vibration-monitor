@@ -16,10 +16,36 @@
 static const char *TAG = "web";
 static char ssid[32], pass[11];
 
+static const char *const state_name[] = {
+    "NO_SENSOR", "NO_MODEL", "LEARNING", "UNSTABLE", "HEALTHY", "ALARM",
+};
+
 static esp_err_t get_index(httpd_req_t *req)
 {
     extern const char html[] asm("_binary_index_html_start");
     httpd_resp_set_type(req, "text/html; charset=utf-8");
     return httpd_resp_sendstr(req, html);
+}
+
+static esp_err_t get_status(httpd_req_t *req)
+{
+    // httpd serves one request at a time, so static buffers are safe here.
+    static status_t s;
+    static char buf[2048];
+    app_get_status(&s);
+    int n = snprintf(buf, sizeof(buf),
+                     "{\"w\":%u,\"state\":\"%s\",\"progress\":%d,\"score\":%.3f,\"cause\":\"%s\","
+                     "\"sigma\":%.1f,\"rms\":%.3f,\"vel\":%.3f,\"peak\":%.2f,\"kurt\":%.2f,"
+                     "\"crest\":%.2f,\"fs\":%.2f,\"dsp_us\":%u,\"lost\":%u,\"k0\":%d,\"df\":%.4f,\"spec\":[",
+                     (unsigned)s.windows, state_name[s.state], s.progress, s.score, vib_feat_name[s.cause],
+                     s.sigma, s.r.rms_g * 1000, s.r.vel_mm_s, s.r.peak_hz, s.r.kurtosis, s.r.crest, s.fs,
+                     (unsigned)s.dsp_us, (unsigned)s.overflows, VIB_BIN_LO, s.fs / VIB_N);
+    // 100 bins of at most 9 characters fit in what is left of the buffer.
+    for (int k = VIB_BIN_LO; k < VIB_BIN_HI; k++)
+        n += snprintf(buf + n, sizeof(buf) - n, "%s%.3f", k > VIB_BIN_LO ? "," : "", sqrtf(s.r.spec[k]) * 1000);
+    n += snprintf(buf + n, sizeof(buf) - n, "]}");
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_send(req, buf, n);
 }
 
