@@ -56,3 +56,22 @@ static esp_err_t post_learn(httpd_req_t *req)
     return httpd_resp_send(req, NULL, 0);
 }
 
+static void load_or_make_key(void)
+{
+    // No 0/O or 1/l: people have to read this off a small screen.
+    static const char set[] = "abcdefghijkmnpqrstuvwxyz23456789"; // 32 symbols
+    nvs_handle_t h;
+    size_t len = sizeof(pass);
+    ESP_ERROR_CHECK(nvs_open("wifi", NVS_READWRITE, &h));
+    if (nvs_get_str(h, "key", pass, &len) != ESP_OK || strlen(pass) != sizeof(pass) - 1) {
+        bootloader_random_enable(); // true entropy while the radio is still off
+        for (size_t i = 0; i < sizeof(pass) - 1; i++)
+            pass[i] = set[esp_random() % 32]; // 50 bits in total
+        bootloader_random_disable();
+        pass[sizeof(pass) - 1] = 0;
+        ESP_ERROR_CHECK(nvs_set_str(h, "key", pass));
+        ESP_ERROR_CHECK(nvs_commit(h));
+    }
+    nvs_close(h);
+}
+
