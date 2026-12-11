@@ -95,6 +95,18 @@ const net_info_t *web_start(void)
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &cfg));
     ESP_ERROR_CHECK(esp_wifi_start());
 
+    httpd_handle_t srv;
+    httpd_config_t hc = HTTPD_DEFAULT_CONFIG();
+    hc.lru_purge_enable = true; // a phone that walked away must not hold a socket forever
+    ESP_ERROR_CHECK(httpd_start(&srv, &hc));
+    const httpd_uri_t uris[] = {
+        {.uri = "/", .method = HTTP_GET, .handler = get_index},
+        {.uri = "/api/status", .method = HTTP_GET, .handler = get_status},
+        {.uri = "/api/learn", .method = HTTP_POST, .handler = post_learn},
+    };
+    for (int i = 0; i < 3; i++)
+        ESP_ERROR_CHECK(httpd_register_uri_handler(srv, &uris[i]));
+
     static net_info_t net = {ssid, pass};
     // Reading this port needs the same physical access as reading the OLED.
     ESP_LOGI(TAG, "dashboard: join %s, key %s, open http://192.168.4.1", ssid, pass);
