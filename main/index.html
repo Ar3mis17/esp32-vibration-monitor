@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vibration monitor</title>
+<style>
+:root{color-scheme:light;--page:#f4f5f6;--card:#fff;--ink:#191919;--ink2:#666;--line:#dfe1e4;
+  --series:#257de0;--fill:#cce3fd;--good:#0aac23;--warn:#fbb315;--bad:#dc3c3d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.45 system-ui,"Segoe UI",Roboto,sans-serif}
+main{max-width:920px;margin:auto;padding:20px 16px 32px;display:grid;gap:14px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{font-size:1.05rem;font-weight:600;margin:0}
+h2{font-size:.95rem;font-weight:600;margin:0}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);
+  background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink2)}
+button:focus-visible,svg:focus-visible,summary:focus-visible{outline:2px solid var(--series);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+#state{display:flex;gap:14px;align-items:center;min-height:92px}
+#icon{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:20px;
+  font-weight:700;color:#fff;background:var(--ink2)}
+#icon.good{background:var(--good)}#icon.bad{background:var(--bad)}#icon.warn{background:var(--warn);color:#191919}
+#title{font-size:1.5rem;font-weight:650;line-height:1.2}
+#detail,.note{color:var(--ink2)}
+.note{font-size:.85rem;margin:0}
+</style>
+</head>
+<body>
+<main id="app">
+  <header><h1>Vibration monitor</h1><button id="learn">Learn new baseline</button></header>
+  <div class="card" id="state" role="status">
+    <div id="icon" aria-hidden="true">?</div>
+    <div><div id="title">Connecting</div><div id="detail">Waiting for the first reading.</div></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
+</script>
+</body>
+</html>
