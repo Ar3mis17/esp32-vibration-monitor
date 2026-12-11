@@ -75,3 +75,28 @@ static void load_or_make_key(void)
     nvs_close(h);
 }
 
+const net_info_t *web_start(void)
+{
+    load_or_make_key();
+    ESP_ERROR_CHECK(esp_netif_init());
+    ESP_ERROR_CHECK(esp_event_loop_create_default());
+    esp_netif_create_default_wifi_ap();
+    wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
+    ESP_ERROR_CHECK(esp_wifi_init(&init));
+    ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
+    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_AP));
+
+    uint8_t mac[6];
+    ESP_ERROR_CHECK(esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP));
+    snprintf(ssid, sizeof(ssid), "VibMonitor-%02X%02X", mac[4], mac[5]);
+    wifi_config_t cfg = {.ap = {.channel = 6, .max_connection = 4, .authmode = WIFI_AUTH_WPA2_PSK}};
+    memcpy(cfg.ap.ssid, ssid, strlen(ssid) + 1);
+    memcpy(cfg.ap.password, pass, sizeof(pass));
+    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &cfg));
+    ESP_ERROR_CHECK(esp_wifi_start());
+
+    static net_info_t net = {ssid, pass};
+    // Reading this port needs the same physical access as reading the OLED.
+    ESP_LOGI(TAG, "dashboard: join %s, key %s, open http://192.168.4.1", ssid, pass);
+    return &net;
+}
