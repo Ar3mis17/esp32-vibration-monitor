@@ -47,6 +47,7 @@ button:focus-visible,svg:focus-visible,summary:focus-visible{outline:2px solid v
     <div class="card"><div class="num" id="vel">-</div><p class="note">Velocity RMS</p></div>
     <div class="card"><div class="num" id="peak">-</div><p class="note">Strongest frequency</p></div>
   </div>
+  <p class="note" id="foot"></p>
 </main>
 <script>
 const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
@@ -70,6 +71,19 @@ function num(id, value, unit) {
   const u = document.createElement('small');
   u.textContent = unit ? ' ' + unit : '';
   $(id).replaceChildren(value, u);
+}
+
+function show(s) {
+  const [cls, icon, title, detail] = STATES[s.state], now = Date.now() / 1000;
+  const scored = s.state === 'HEALTHY' || s.state === 'ALARM';
+  setState(cls, icon, title, detail(s));
+  num('score', scored ? s.score.toFixed(2) : '-');
+  num('rms', s.rms.toFixed(1), 'mg');
+  num('vel', s.vel.toFixed(2), 'mm/s');
+  num('peak', s.peak.toFixed(1), 'Hz');
+  $('foot').textContent = `Sample rate ${s.fs.toFixed(1)} Hz, analysis ${(s.dsp_us / 1000).toFixed(1)} ms per 256 ms window, ` +
+    `${s.lost} FIFO overflows, crest factor ${s.crest.toFixed(1)}, kurtosis ${s.kurt.toFixed(1)}.`;
+
 }
 
 </script>
