@@ -50,6 +50,22 @@ button:focus-visible,svg:focus-visible,summary:focus-visible{outline:2px solid v
 </main>
 <script>
 const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
+const STATES = {
+  NO_SENSOR: ['warn', '!', 'Sensor not found', () => 'Check the MPU6050 wiring: SDA to D21, SCL to D22, VCC to 3V3.'],
+  NO_MODEL: ['', '?', 'No baseline yet', () => 'Run the machine normally, then learn a baseline.'],
+  LEARNING: ['', '…', 'Learning', s => s.progress + ' % done. Keep the machine running normally.'],
+  UNSTABLE: ['warn', '!', 'Baseline rejected', () => 'The machine changed while learning. Let it settle and try again.'],
+  HEALTHY: ['good', '✓', 'Healthy', () => 'Vibration matches the learned baseline.'],
+  ALARM: ['bad', '!', 'Anomaly', s => `Largest change: ${s.cause}, ${Math.abs(s.sigma).toFixed(0)} sigma ${s.sigma > 0 ? 'above' : 'below'} baseline.`],
+};
+
+function setState(cls, icon, title, detail) {
+  $('icon').className = cls; $('icon').textContent = icon;
+  // Rewriting unchanged text would make screen readers repeat it four times a second.
+  if ($('title').textContent !== title) $('title').textContent = title;
+  if ($('detail').textContent !== detail) $('detail').textContent = detail;
+}
+
 function num(id, value, unit) {
   const u = document.createElement('small');
   u.textContent = unit ? ' ' + unit : '';
