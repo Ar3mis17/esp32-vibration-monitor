@@ -31,6 +31,7 @@ button:focus-visible,svg:focus-visible,summary:focus-visible{outline:2px solid v
 .tiles .note{white-space:nowrap}
 .num{font-size:1.6rem;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.25}
 .num small{font-size:.85rem;font-weight:400;color:var(--ink2)}
+.stale section,.stale .tiles{opacity:.45}
 @media (max-width:620px){.tiles{grid-template-columns:1fr 1fr}}
 </style>
 </head>
@@ -51,6 +52,8 @@ button:focus-visible,svg:focus-visible,summary:focus-visible{outline:2px solid v
 </main>
 <script>
 const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
+let last = -1, peakHold = 1;
+
 const STATES = {
   NO_SENSOR: ['warn', '!', 'Sensor not found', () => 'Check the MPU6050 wiring: SDA to D21, SCL to D22, VCC to 3V3.'],
   NO_MODEL: ['', '?', 'No baseline yet', () => 'Run the machine normally, then learn a baseline.'],
@@ -86,6 +89,22 @@ function show(s) {
 
 }
 
+async function poll() {
+  try {
+    const r = await fetch('/api/status', {signal: AbortSignal.timeout(3000)});
+    const s = await r.json();
+    $('app').classList.remove('stale');
+    if (s.w !== last || s.state === 'NO_SENSOR') show(s);
+    last = s.w;
+  } catch {
+    $('app').classList.add('stale');
+    setState('warn', '!', 'No connection', 'Check that this device is still on the monitor\'s Wi-Fi.');
+    last = -1;
+  }
+  setTimeout(poll, 200);
+}
+
+poll();
 </script>
 </body>
 </html>
