@@ -25,6 +25,11 @@ button:focus-visible,svg:focus-visible,summary:focus-visible{outline:2px solid v
 #title{font-size:1.5rem;font-weight:650;line-height:1.2}
 #detail,.note{color:var(--ink2)}
 .note{font-size:.85rem;margin:0}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.tiles .note{white-space:nowrap}
+.num{font-size:1.6rem;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.25}
+.num small{font-size:.85rem;font-weight:400;color:var(--ink2)}
+@media (max-width:620px){.tiles{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -34,9 +39,21 @@ button:focus-visible,svg:focus-visible,summary:focus-visible{outline:2px solid v
     <div id="icon" aria-hidden="true">?</div>
     <div><div id="title">Connecting</div><div id="detail">Waiting for the first reading.</div></div>
   </div>
+  <div class="tiles">
+    <div class="card"><div class="num" id="score">-</div><p class="note">Anomaly score, limit 1</p></div>
+    <div class="card"><div class="num" id="rms">-</div><p class="note">Acceleration RMS</p></div>
+    <div class="card"><div class="num" id="vel">-</div><p class="note">Velocity RMS</p></div>
+    <div class="card"><div class="num" id="peak">-</div><p class="note">Strongest frequency</p></div>
+  </div>
 </main>
 <script>
 const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
+function num(id, value, unit) {
+  const u = document.createElement('small');
+  u.textContent = unit ? ' ' + unit : '';
+  $(id).replaceChildren(value, u);
+}
+
 </script>
 </body>
 </html>
