@@ -53,6 +53,8 @@ svg text{fill:var(--ink2);font-size:12px}
     <div class="card"><div class="num" id="vel">-</div><p class="note">Velocity RMS</p></div>
     <div class="card"><div class="num" id="peak">-</div><p class="note">Strongest frequency</p></div>
   </div>
+  <section class="card"><h2>Acceleration spectrum</h2><p class="note">mg RMS per frequency bin, all three axes</p>
+    <div class="plot" id="spec"></div></section>
   <p class="note" id="foot"></p>
 </main>
 <script>
@@ -95,6 +97,7 @@ function chart(box, label, fmt) {
   return data => { d = data; draw(); };
 }
 
+const spec = chart($('spec'), 'Acceleration spectrum, 6 to 199 Hz', q => [q[1].toFixed(2) + ' mg', q[0].toFixed(1) + ' Hz']);
 const STATES = {
   NO_SENSOR: ['warn', '!', 'Sensor not found', () => 'Check the MPU6050 wiring: SDA to D21, SCL to D22, VCC to 3V3.'],
   NO_MODEL: ['', '?', 'No baseline yet', () => 'Run the machine normally, then learn a baseline.'],
@@ -127,6 +130,12 @@ function show(s) {
   num('peak', s.peak.toFixed(1), 'Hz');
   $('foot').textContent = `Sample rate ${s.fs.toFixed(1)} Hz, analysis ${(s.dsp_us / 1000).toFixed(1)} ms per 256 ms window, ` +
     `${s.lost} FIFO overflows, crest factor ${s.crest.toFixed(1)}, kurtosis ${s.kurt.toFixed(1)}.`;
+
+  const pts = s.spec.map((v, i) => [(s.k0 + i) * s.df, v]);
+  const max = Math.max(...s.spec, 0.5);
+  peakHold = max > peakHold ? max : Math.max(max, peakHold * 0.97); // grows at once, shrinks slowly
+  const mag = 10 ** Math.floor(Math.log10(peakHold)), nice = [1, 2, 5, 10].find(m => m * mag >= peakHold) * mag;
+  spec({pts, x0: 0, x1: 200, ymax: nice, fill: true, xticks: [0, 50, 100, 150, 200], xfmt: t => t + (t === 200 ? ' Hz' : '')});
 
 }
 
