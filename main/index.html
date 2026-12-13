@@ -31,6 +31,11 @@ button:focus-visible,svg:focus-visible,summary:focus-visible{outline:2px solid v
 .tiles .note{white-space:nowrap}
 .num{font-size:1.6rem;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.25}
 .num small{font-size:.85rem;font-weight:400;color:var(--ink2)}
+.plot{position:relative;margin-top:10px}
+svg{display:block;width:100%;height:210px;overflow:visible;touch-action:pan-y}
+svg text{fill:var(--ink2);font-size:12px}
+.grid{stroke:var(--line)}.area{fill:var(--fill)}.limit{stroke:var(--bad);stroke-dasharray:5 4}
+.curve{fill:none;stroke:var(--series);stroke-width:2;stroke-linejoin:round}
 .stale section,.stale .tiles{opacity:.45}
 @media (max-width:620px){.tiles{grid-template-columns:1fr 1fr}}
 </style>
@@ -53,6 +58,42 @@ button:focus-visible,svg:focus-visible,summary:focus-visible{outline:2px solid v
 <script>
 const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
 let last = -1, peakHold = 1;
+
+// Small line chart: grid, area, curve, optional limit line, crosshair with tooltip.
+function chart(box, label, fmt) {
+  const svg = document.createElementNS(NS, 'svg'), tip = document.createElement('div');
+  svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', label); svg.tabIndex = 0;
+  tip.className = 'tip'; tip.hidden = true; box.append(svg, tip);
+  let d = null, at = null;
+  const L = 38, B = 22, T = 8;
+  const add = (tag, attrs, text) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    svg.append(e);
+  };
+  function draw() {
+    const W = svg.clientWidth, H = svg.clientHeight;
+    if (!d || !W) return;
+    const X = x => L + (x - d.x0) / (d.x1 - d.x0) * (W - L - 6);
+    const Y = y => H - B - Math.min(y / d.ymax, 1) * (H - B - T);
+    svg.replaceChildren();
+    for (let i = 0; i <= 2; i++) {
+      const v = d.ymax * i / 2;
+      add('line', {class: 'grid', x1: L, x2: W - 6, y1: Y(v), y2: Y(v)});
+      add('text', {x: L - 6, y: Y(v) + 4, 'text-anchor': 'end'}, +v.toPrecision(3));
+    }
+    for (const t of d.xticks) add('text', {x: X(t), y: H - 4, 'text-anchor': t === d.x1 ? 'end' : 'middle'}, d.xfmt(t));
+    if (d.pts.length > 1) {
+      const p = d.pts.map(q => X(q[0]).toFixed(1) + ' ' + Y(q[1]).toFixed(1)).join('L');
+      if (d.fill) add('path', {class: 'area', d: `M${X(d.pts[0][0])} ${Y(0)}L${p}L${X(d.pts.at(-1)[0])} ${Y(0)}Z`});
+      add('path', {class: 'curve', d: 'M' + p});
+    }
+    if (d.limit) add('line', {class: 'limit', x1: L, x2: W - 6, y1: Y(d.limit), y2: Y(d.limit)});
+  }
+  addEventListener('resize', draw);
+  return data => { d = data; draw(); };
+}
 
 const STATES = {
   NO_SENSOR: ['warn', '!', 'Sensor not found', () => 'Check the MPU6050 wiring: SDA to D21, SCL to D22, VCC to 3V3.'],
