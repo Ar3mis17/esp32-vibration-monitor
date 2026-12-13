@@ -104,6 +104,10 @@ async function poll() {
   setTimeout(poll, 200);
 }
 
+$('learn').onclick = async () => {
+  if (confirm('Replace the stored baseline? Learning takes about 45 seconds and the machine should run normally.'))
+    await fetch('/api/learn', {method: 'POST'}).catch(() => {}); // poll() reports a lost connection
+};
 poll();
 </script>
 </body>
