@@ -55,10 +55,13 @@ svg text{fill:var(--ink2);font-size:12px}
   </div>
   <section class="card"><h2>Acceleration spectrum</h2><p class="note">mg RMS per frequency bin, all three axes</p>
     <div class="plot" id="spec"></div></section>
+  <section class="card"><h2>Anomaly score, last two minutes</h2><p class="note">Drawn up to 5. Above the dashed line for three windows raises the alarm.</p>
+    <div class="plot" id="hist"></div></section>
   <p class="note" id="foot"></p>
 </main>
 <script>
 const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
+const SPAN = 120, history = [];
 let last = -1, peakHold = 1;
 
 // Small line chart: grid, area, curve, optional limit line, crosshair with tooltip.
@@ -98,6 +101,8 @@ function chart(box, label, fmt) {
 }
 
 const spec = chart($('spec'), 'Acceleration spectrum, 6 to 199 Hz', q => [q[1].toFixed(2) + ' mg', q[0].toFixed(1) + ' Hz']);
+const hist = chart($('hist'), 'Anomaly score over time', q => [q[1].toFixed(2), Math.round(-q[0]) + ' s ago']);
+
 const STATES = {
   NO_SENSOR: ['warn', '!', 'Sensor not found', () => 'Check the MPU6050 wiring: SDA to D21, SCL to D22, VCC to 3V3.'],
   NO_MODEL: ['', '?', 'No baseline yet', () => 'Run the machine normally, then learn a baseline.'],
@@ -136,6 +141,11 @@ function show(s) {
   peakHold = max > peakHold ? max : Math.max(max, peakHold * 0.97); // grows at once, shrinks slowly
   const mag = 10 ** Math.floor(Math.log10(peakHold)), nice = [1, 2, 5, 10].find(m => m * mag >= peakHold) * mag;
   spec({pts, x0: 0, x1: 200, ymax: nice, fill: true, xticks: [0, 50, 100, 150, 200], xfmt: t => t + (t === 200 ? ' Hz' : '')});
+
+  if (scored) history.push([now, s.score]);
+  while (history.length && now - history[0][0] > SPAN) history.shift();
+  hist({pts: history.map(h => [h[0] - now, h[1]]), x0: -SPAN, x1: 0, ymax: 5, limit: 1,
+        xticks: [-120, -90, -60, -30, 0], xfmt: t => t ? t + ' s' : 'now'});
 
 }
 
