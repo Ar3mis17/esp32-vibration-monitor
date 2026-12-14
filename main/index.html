@@ -36,6 +36,10 @@ svg{display:block;width:100%;height:210px;overflow:visible;touch-action:pan-y}
 svg text{fill:var(--ink2);font-size:12px}
 .grid{stroke:var(--line)}.area{fill:var(--fill)}.limit{stroke:var(--bad);stroke-dasharray:5 4}
 .curve{fill:none;stroke:var(--series);stroke-width:2;stroke-linejoin:round}
+.cross{stroke:var(--ink2)}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--card);border:1px solid var(--line);
+  border-radius:8px;padding:6px 10px;font-size:.85rem;white-space:nowrap;color:var(--ink2)}
+.tip b{color:var(--ink);display:block;font-size:.95rem}
 .stale section,.stale .tiles{opacity:.45}
 @media (max-width:620px){.tiles{grid-template-columns:1fr 1fr}}
 </style>
@@ -95,7 +99,21 @@ function chart(box, label, fmt) {
       add('path', {class: 'curve', d: 'M' + p});
     }
     if (d.limit) add('line', {class: 'limit', x1: L, x2: W - 6, y1: Y(d.limit), y2: Y(d.limit)});
+    tip.hidden = at == null || !d.pts.length;
+    if (tip.hidden) return;
+    const x = d.x0 + (at - L) / (W - L - 6) * (d.x1 - d.x0);
+    const q = d.pts.reduce((a, b) => Math.abs(b[0] - x) < Math.abs(a[0] - x) ? b : a);
+    add('line', {class: 'cross', x1: X(q[0]), x2: X(q[0]), y1: T, y2: H - B});
+    const [strong, weak] = fmt(q), b = document.createElement('b');
+    b.textContent = strong; tip.replaceChildren(b, weak);
+    tip.style.left = Math.max(0, Math.min(X(q[0]) + 10, W - tip.offsetWidth)) + 'px';
   }
+  svg.onpointermove = e => { at = e.offsetX; draw(); };
+  svg.onpointerleave = svg.onblur = () => { at = null; draw(); };
+  svg.onkeydown = e => {
+    const step = {ArrowLeft: -6, ArrowRight: 6}[e.key];
+    if (step) { at = Math.min(svg.clientWidth, Math.max(L, (at ?? svg.clientWidth / 2) + step)); draw(); e.preventDefault(); }
+  };
   addEventListener('resize', draw);
   return data => { d = data; draw(); };
 }
