@@ -1,0 +1,46 @@
+#include <math.h>
+#include <stdatomic.h>
+
+#include "driver/gpio.h"
+#include "driver/i2c_master.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "mpu6050.h"
+#include "nvs_flash.h"
+#include "screen.h"
+#include "ssd1306.h"
+#include "web.h"
+
+#define PIN_SDA    GPIO_NUM_21
+#define PIN_SCL    GPIO_NUM_22
+#define PIN_BUTTON GPIO_NUM_0 // BOOT button
+#define PIN_LED    GPIO_NUM_2 // blue LED on the DevKit
+
+static const char *TAG = "monitor";
+static i2c_master_bus_handle_t bus;
+static SemaphoreHandle_t lock;
+static status_t status = {.state = ST_NO_SENSOR, .fs = VIB_FS};
+static atomic_bool learn_requested;
+
+void app_get_status(status_t *out)
+{
+    xSemaphoreTake(lock, portMAX_DELAY);
+    *out = status;
+    xSemaphoreGive(lock);
+}
+
+void app_request_learn(void)
+{
+    learn_requested = true;
+}
+
+static void publish(const status_t *s)
+{
+    xSemaphoreTake(lock, portMAX_DELAY);
+    status = *s;
+    xSemaphoreGive(lock);
+}
+
