@@ -44,3 +44,14 @@ static void publish(const status_t *s)
     xSemaphoreGive(lock);
 }
 
+static bool model_load(vib_model_t *m)
+{
+    nvs_handle_t h;
+    size_t len = sizeof(*m);
+    if (nvs_open("vib", NVS_READONLY, &h) != ESP_OK)
+        return false;
+    bool ok = nvs_get_blob(h, "model", m, &len) == ESP_OK && len == sizeof(*m) && m->version == VIB_MODEL_VERSION;
+    nvs_close(h);
+    return ok;
+}
+
