@@ -55,3 +55,17 @@ static bool model_load(vib_model_t *m)
     return ok;
 }
 
+static void model_save(const vib_model_t *m)
+{
+    nvs_handle_t h;
+    esp_err_t err = nvs_open("vib", NVS_READWRITE, &h);
+    if (err == ESP_OK) {
+        err = nvs_set_blob(h, "model", m, sizeof(*m));
+        if (err == ESP_OK)
+            err = nvs_commit(h);
+        nvs_close(h);
+    }
+    if (err != ESP_OK)
+        ESP_LOGE(TAG, "baseline not saved, it will be lost on reset: %s", esp_err_to_name(err));
+}
+
