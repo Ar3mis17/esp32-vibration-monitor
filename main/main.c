@@ -69,3 +69,62 @@ static void model_save(const vib_model_t *m)
         ESP_LOGE(TAG, "baseline not saved, it will be lost on reset: %s", esp_err_to_name(err));
 }
 
+// Samples, analyses and scores. The FIFO buffers 170 ms and a window takes a few
+// milliseconds to analyse, so one task does both and no sample queue is needed.
+static void vib_task(void *arg)
+{
+    static vib_sample_t win[VIB_N];
+    static vib_trainer_t trainer;
+    static vib_model_t model;
+    static status_t s;
+    vib_alarm_t alarm = {0};
+    int fill = 0;
+    bool sensor_ok = false;
+
+    app_get_status(&s);
+    state_t mode = model_load(&model) ? ST_HEALTHY : ST_NO_MODEL; // resumes when the sensor answers
+    int64_t t0 = 0;
+    uint32_t counted = 0;
+
+    for (TickType_t wake = xTaskGetTickCount();; xTaskDelayUntil(&wake, pdMS_TO_TICKS(20))) {
+        if (!sensor_ok) {
+            if (mpu6050_init(bus) != ESP_OK) {
+                s.state = ST_NO_SENSOR;
+                publish(&s);
+                i2c_master_bus_reset(bus); // frees a slave left holding SDA low
+                vTaskDelay(pdMS_TO_TICKS(500));
+                wake = xTaskGetTickCount();
+                continue;
+            }
+            sensor_ok = true;
+            fill = 0;
+            t0 = 0;
+            wake = xTaskGetTickCount();
+        }
+
+        int n, room;
+        do {
+            room = VIB_N - fill < MPU_BURST ? VIB_N - fill : MPU_BURST;
+            n = mpu6050_read(&win[fill], room);
+            if (n == MPU_ERROR) {
+                ESP_LOGW(TAG, "sensor stopped answering");
+                sensor_ok = false;
+                break;
+            }
+            fill += n;
+            int64_t now = esp_timer_get_time();
+            if (fill < VIB_N)
+                continue;
+
+            vib_analyze(win, s.fs, &s.r);
+            memmove(win, win + VIB_HOP, (VIB_N - VIB_HOP) * sizeof(win[0]));
+            fill = VIB_N - VIB_HOP;
+
+            s.dsp_us = esp_timer_get_time() - now;
+            s.state = mode;
+            s.windows++;
+            publish(&s);
+        } while (n == room);
+    }
+}
+
