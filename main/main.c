@@ -118,7 +118,21 @@ static void vib_task(void *arg)
                 break;
             }
             fill += n;
+            counted += n;
+
+            // The sensor clock is only good to about 1 %. Time it against the
+            // ESP32 crystal so the frequency axis is right. Only an emptied FIFO
+            // gives an exact count.
             int64_t now = esp_timer_get_time();
+            bool drained = n < room;
+            if (drained && !t0) {
+                t0 = now;
+                counted = 0;
+            } else if (drained && now - t0 > 10000000) {
+                s.fs = counted * 1e6f / (now - t0);
+                t0 = now;
+                counted = 0;
+            }
             if (fill < VIB_N)
                 continue;
 
