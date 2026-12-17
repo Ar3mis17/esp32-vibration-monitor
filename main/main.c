@@ -111,6 +111,12 @@ static void vib_task(void *arg)
                 sensor_ok = false;
                 break;
             }
+            if (n == MPU_OVERFLOW) {
+                s.overflows++;
+                fill = 0;
+                t0 = 0;
+                break;
+            }
             fill += n;
             int64_t now = esp_timer_get_time();
             if (fill < VIB_N)
