@@ -99,7 +99,14 @@ static void vib_task(void *arg)
             sensor_ok = true;
             fill = 0;
             t0 = 0;
+            if (mode == ST_LEARNING)
+                vib_train_start(&trainer); // a gap would spoil the baseline
             wake = xTaskGetTickCount();
+        }
+        if (atomic_exchange(&learn_requested, false)) {
+            vib_train_start(&trainer);
+            mode = ST_LEARNING;
+            ESP_LOGI(TAG, "learning a new baseline");
         }
 
         int n, room;
@@ -140,6 +147,20 @@ static void vib_task(void *arg)
             memmove(win, win + VIB_HOP, (VIB_N - VIB_HOP) * sizeof(win[0]));
             fill = VIB_N - VIB_HOP;
 
+            if (mode == ST_LEARNING) {
+                vib_train_t t = vib_train_add(&trainer, s.r.feat);
+                s.progress = vib_train_percent(&trainer);
+                if (t == VIB_TRAINED) {
+                    model = trainer.model;
+                    model_save(&model);
+                    alarm = (vib_alarm_t){0};
+                    mode = ST_HEALTHY;
+                    ESP_LOGI(TAG, "baseline learned, limit %.1f", model.threshold);
+                } else if (t == VIB_UNSTABLE) {
+                    mode = ST_UNSTABLE;
+                    ESP_LOGW(TAG, "baseline rejected: the machine changed while learning");
+                }
+            }
             s.dsp_us = esp_timer_get_time() - now;
             s.state = mode;
             s.windows++;
