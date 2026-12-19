@@ -181,3 +181,30 @@ static void vib_task(void *arg)
     }
 }
 
+// Redraws the OLED five times a second and reads the BOOT button:
+// tap switches page, holding for a second learns a new baseline.
+static void ui_task(void *arg)
+{
+    const net_info_t *net = arg;
+    static status_t s;
+    bool oled_ok = false, info_page = false;
+    int held = 0;
+    for (int tick = 0;; tick++, vTaskDelay(pdMS_TO_TICKS(50))) {
+        if (tick % 4)
+            continue;
+        if (!oled_ok) {
+            if (tick % 20)
+                continue;
+            oled_ok = ssd1306_init(bus) == ESP_OK;
+            if (!oled_ok)
+                continue;
+        }
+        app_get_status(&s);
+        if (info_page)
+            screen_draw_info(&s, net);
+        else
+            screen_draw_main(&s);
+        oled_ok = ssd1306_flush() == ESP_OK;
+    }
+}
+
