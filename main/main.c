@@ -160,11 +160,19 @@ static void vib_task(void *arg)
                     mode = ST_UNSTABLE;
                     ESP_LOGW(TAG, "baseline rejected: the machine changed while learning");
                 }
+            } else if (mode == ST_HEALTHY || mode == ST_ALARM) {
+                s.score = vib_score(&model, s.r.feat, &s.cause, &s.sigma);
+                state_t next = vib_alarm_update(&alarm, s.score) ? ST_ALARM : ST_HEALTHY;
+                if (next != mode)
+                    ESP_LOGW(TAG, "%s: score %.2f, %s %+.1f sigma", next == ST_ALARM ? "ANOMALY" : "recovered",
+                             s.score, vib_feat_name[s.cause], s.sigma);
+                mode = next;
             }
             s.dsp_us = esp_timer_get_time() - now;
             s.state = mode;
             s.windows++;
             publish(&s);
+            gpio_set_level(PIN_LED, mode == ST_ALARM);
         } while (n == room);
     }
 }
