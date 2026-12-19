@@ -173,6 +173,10 @@ static void vib_task(void *arg)
             s.windows++;
             publish(&s);
             gpio_set_level(PIN_LED, mode == ST_ALARM);
+            if (s.windows % 4 == 0)
+                ESP_LOGI(TAG, "win=%u state=%d rms=%.2fmg vel=%.2fmm/s peak=%.1fHz score=%.2f fs=%.1fHz dsp=%uus lost=%u",
+                         (unsigned)s.windows, s.state, s.r.rms_g * 1000, s.r.vel_mm_s, s.r.peak_hz, s.score, s.fs,
+                         (unsigned)s.dsp_us, (unsigned)s.overflows);
         } while (n == room);
     }
 }
