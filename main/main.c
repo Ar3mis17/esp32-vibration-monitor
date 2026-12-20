@@ -190,6 +190,16 @@ static void ui_task(void *arg)
     bool oled_ok = false, info_page = false;
     int held = 0;
     for (int tick = 0;; tick++, vTaskDelay(pdMS_TO_TICKS(50))) {
+        if (gpio_get_level(PIN_BUTTON) == 0) {
+            if (++held == 20) {
+                info_page = false;
+                app_request_learn();
+            }
+        } else {
+            if (held > 0 && held < 20)
+                info_page = !info_page;
+            held = 0;
+        }
         if (tick % 4)
             continue;
         if (!oled_ok) {
