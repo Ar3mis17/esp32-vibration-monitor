@@ -242,4 +242,9 @@ void app_main(void)
 
     lock = xSemaphoreCreateMutex();
     vib_init();
+    const net_info_t *net = web_start();
+
+    // Wi-Fi runs on core 0, so sampling gets core 1 to itself.
+    xTaskCreatePinnedToCore(vib_task, "vib", 6144, NULL, 10, NULL, 1);
+    xTaskCreatePinnedToCore(ui_task, "ui", 4096, (void *)net, 3, NULL, 0);
 }
