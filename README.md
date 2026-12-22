@@ -59,6 +59,22 @@ idf.py -p COM3 flash monitor
 
 If flashing stops at "Connecting...", hold the BOOT button until it continues. Press Ctrl+] to leave the monitor.
 
+## How to use it
+
+1. **Power it.** The OLED shows a live spectrum and `NO BASELINE`.
+2. **Start the machine** and let it reach its normal speed.
+3. **Hold BOOT for one second.** The display shows `LEARNING`. This takes about 45 seconds, and the machine should run normally the whole time. The first two seconds are ignored so that pressing the button does not affect the result.
+4. **Leave it running.** The display shows `HEALTHY` and a score. A score above 1 for three windows in a row (about 0.8 s) turns on the blue LED and shows `ANOMALY` with the cause.
+5. Learn again after moving the sensor or changing the machine. The baseline is stored in flash and survives a power cut.
+
+| Control | Action |
+|---|---|
+| Tap BOOT | Switch between the spectrum and the Wi-Fi page |
+| Hold BOOT for 1 s | Learn a new baseline |
+| Blue LED | On while an anomaly is active |
+
+**A quick demo without a machine.** Tape the sensor to a desk fan, learn the baseline at one speed, then stick a small piece of tape on the guard or change the speed. You can also rest the sensor on a table, learn the quiet table, then place a vibrating phone beside it.
+
 ## Tests
 
 ```sh
