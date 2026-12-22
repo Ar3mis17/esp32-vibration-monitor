@@ -43,6 +43,22 @@ The two modules can share the bus because their addresses differ: 0x68 for the M
 
 **Mounting.** The sensor must move with the machine. Fix it firmly to the housing, close to a bearing, with screws or thin double-sided tape. Foam tape and loose wires absorb the vibration you want to measure. Mount it only on the outside of the machine and never near rotating parts or exposed mains.
 
+## Build and flash
+
+1. Install [ESP-IDF 6.1](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/get-started/) and open its terminal.
+2. Install the [CP210x driver](https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers) if the board does not appear as a serial port. Some boards use a CH340 chip instead.
+3. Find the port. On Windows, Device Manager should show "Silicon Labs CP210x USB to UART Bridge (COMx)". Check the name and not only the number, because phones and other devices can take the same COM number.
+4. Build and flash:
+
+```sh
+git clone https://github.com/Ar3mis17/esp32-vibration-monitor.git
+cd esp32-vibration-monitor
+idf.py build
+idf.py -p COM3 flash monitor
+```
+
+If flashing stops at "Connecting...", hold the BOOT button until it continues. Press Ctrl+] to leave the monitor.
+
 ## Tests
 
 ```sh
