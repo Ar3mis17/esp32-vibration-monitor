@@ -62,3 +62,5 @@ The tests check the FFT against known tones, energy conservation, independence f
 
 0.77 s is the shortest time the debounce allows. These numbers come from simulation. Real machines vary more, so treat them as evidence that the algorithm works and not as field accuracy.
 
+**Hardware status.** CI builds the complete firmware for the ESP32 on every push. Measurements from the physical board (analysis time, true sample rate, lost samples) have not been recorded here yet.
+
