@@ -85,6 +85,26 @@ Tap BOOT to see the network name, key and address. Join that Wi-Fi network and o
 
 The same data is available as JSON from `GET /api/status`. `POST /api/learn` starts learning.
 
+## How it works
+
+```mermaid
+flowchart LR
+  S[MPU6050<br/>1 kHz, FIFO] -->|I2C burst<br/>every 20 ms| W[512 sample window<br/>50 % overlap]
+  W --> F[Remove gravity<br/>Hann window<br/>FFT on 3 axes]
+  F --> X[8 features]
+  X --> L[Learn<br/>mean and covariance]
+  L --> N[(Flash)]
+  X --> M[Mahalanobis<br/>distance]
+  N --> M
+  M --> A[3 window debounce] --> O[OLED, LED, dashboard]
+```
+
+| Task | Core | Work |
+|---|---|---|
+| `vib` | 1 | Drains the FIFO, runs the FFT, learns and scores |
+| `ui` | 0 | Draws the OLED five times a second, reads the BOOT button |
+| HTTP server and Wi-Fi | 0 | Serves the dashboard |
+
 ## Tests
 
 ```sh
