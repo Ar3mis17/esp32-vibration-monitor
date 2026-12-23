@@ -75,6 +75,16 @@ If flashing stops at "Connecting...", hold the BOOT button until it continues. P
 
 **A quick demo without a machine.** Tape the sensor to a desk fan, learn the baseline at one speed, then stick a small piece of tape on the guard or change the speed. You can also rest the sensor on a table, learn the quiet table, then place a vibrating phone beside it.
 
+### Dashboard
+
+Tap BOOT to see the network name, key and address. Join that Wi-Fi network and open `http://192.168.4.1`. Your phone may warn that the network has no internet, which is expected.
+
+![Dashboard showing an anomaly](docs/dashboard.png)
+
+*Dashboard with simulated readings.*
+
+The same data is available as JSON from `GET /api/status`. `POST /api/learn` starts learning.
+
 ## Tests
 
 ```sh
