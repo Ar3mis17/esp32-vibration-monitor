@@ -105,6 +105,14 @@ flowchart LR
 | `ui` | 0 | Draws the OLED five times a second, reads the BOOT button |
 | HTTP server and Wi-Fi | 0 | Serves the dashboard |
 
+**Features.** Log energy in six bands between 6 and 199 Hz, the spectral centroid, and the kurtosis of the acceleration magnitude, which rises when impacts appear. Band edges are placed so that 25, 50, 100 and 150 Hz never fall on a boundary.
+
+**Learning.** The first 120 windows give the mean and covariance using Welford's running update, so no training data is stored. The covariance is normalised, regularised and factorised with Cholesky. The next 40 windows are held out. If they do not fit, the machine was changing during training and the baseline is rejected.
+
+**Scoring.** `score = d² / limit`, where `d` is the Mahalanobis distance and the limit is Hotelling's T² prediction limit at 99.9 %. Because the covariance is included, the model knows which features normally move together and reacts when they stop doing so.
+
+**Velocity.** Velocity RMS in mm/s is integrated from the spectrum between 10 and 199 Hz. This is the quantity used by machine condition standards such as ISO 20816, but this device is not a calibrated instrument.
+
 ## Tests
 
 ```sh
