@@ -113,6 +113,16 @@ flowchart LR
 
 **Velocity.** Velocity RMS in mm/s is integrated from the spectrum between 10 and 199 Hz. This is the quantity used by machine condition standards such as ISO 20816, but this device is not a calibrated instrument.
 
+### Design decisions
+
+| Decision | Reason |
+|---|---|
+| Read the FIFO on a timer and leave the INT pin unused | An interrupt per sample would wake the CPU 1000 times a second. The FIFO holds 170 ms, so polling every 20 ms leaves a wide margin and saves a wire |
+| Sample and analyse in one task | Analysis is much shorter than the FIFO depth, so a second task and a queue would add complexity without benefit |
+| Send the OLED one 8-row page at a time | A full frame holds the shared bus for about 25 ms. Separate pages let the sensor read in between |
+| 184 Hz low-pass filter in the sensor | Reduces aliasing before the 1 kHz sampling, where software can no longer remove it |
+| Statistical model and not a neural network | It trains on the device in 45 seconds from normal data only, which suits machines where fault recordings do not exist, and every alarm can be explained |
+
 ## Tests
 
 ```sh
