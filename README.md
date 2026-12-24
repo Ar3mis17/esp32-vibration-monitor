@@ -155,3 +155,10 @@ The tests check the FFT against known tones, energy conservation, independence f
 | Frequent false alarms | Learn again with the machine warm. Check that the sensor is mounted firmly |
 | `lost` counter rises | Wires too long or a poor breadboard contact on the I2C lines |
 
+## Limits
+
+- The useful range ends near 199 Hz, or about 12,000 rpm. Early bearing defects often appear at several kHz and need a faster sensor.
+- One baseline is stored, so a machine with several normal speeds needs learning at the speed being monitored.
+- Changes in speed that stay within one band are the hardest to detect.
+- The dashboard uses plain HTTP inside the WPA2 network. Anyone with the key can start learning.
+
