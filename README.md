@@ -144,3 +144,14 @@ The tests check the FFT against known tones, energy conservation, independence f
 
 **Hardware status.** CI builds the complete firmware for the ESP32 on every push. Measurements from the physical board (analysis time, true sample rate, lost samples) have not been recorded here yet.
 
+## Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| OLED stays dark | VCC and GND order, SDA and SCL not swapped, and that the module is the 4 pin I2C version |
+| `MPU6050 NOT FOUND` | Wiring of D21 and D22. The firmware retries twice a second, so it recovers as soon as the wire is fixed |
+| OLED picture shifted by two columns | The module uses an SH1106 controller and not an SSD1306 |
+| `BASELINE UNSTABLE` | The machine was changing speed, or the sensor was touched. Let it settle and hold BOOT again |
+| Frequent false alarms | Learn again with the machine warm. Check that the sensor is mounted firmly |
+| `lost` counter rises | Wires too long or a poor breadboard contact on the I2C lines |
+
