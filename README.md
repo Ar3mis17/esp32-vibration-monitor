@@ -10,6 +10,17 @@ All of the processing happens on the ESP32. There is no cloud service, no PC and
 
 *OLED pages, rendered by the firmware's own drawing code from simulated vibration.*
 
+## Highlights
+
+- **1 kHz sampling through the sensor FIFO**, with overflow detection, so a busy CPU or bus does not silently lose data.
+- **512-point FFT on three axes**, packing two real axes into one complex transform. The summed spectrum does not depend on how the sensor is mounted.
+- **On-device learning.** Eight features are modelled with a mean and full covariance, and scored with the Mahalanobis distance. The alarm limit is a 99.9 % statistical prediction limit, checked on held-out data.
+- **Explains its alarms** by naming the feature that moved most and by how many standard deviations.
+- **Measures its own sample clock** against the ESP32 crystal and corrects the frequency axis.
+- **Live web dashboard** over the board's own WPA2 Wi-Fi network, with a random key per board.
+- **Survives real wiring.** The sensor and display can be unplugged and reconnected while it runs, and the learned baseline is kept in flash.
+- **Tested off the board.** The signal processing and the model are plain C, unit tested on a PC and in CI with address and undefined behaviour sanitizers.
+
 ## Parts
 
 | Part | Notes |
@@ -162,3 +173,13 @@ The tests check the FFT against known tones, energy conservation, independence f
 - Changes in speed that stay within one band are the hardest to detect.
 - The dashboard uses plain HTTP inside the WPA2 network. Anyone with the key can start learning.
 
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `main/main.c` | Tasks, state machine, button, flash storage |
+| `main/vib.c` | FFT, features, learning and scoring (portable C) |
+| `main/screen.c` | OLED pages and font (portable C) |
+| `main/mpu6050.c`, `main/ssd1306.c` | Device drivers |
+| `main/web.c`, `main/index.html` | Access point, JSON API, dashboard |
+| `test/test_vib.c` | Host tests and machine simulator |
