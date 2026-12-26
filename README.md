@@ -168,7 +168,9 @@ DevKit V1 (ESP32-D0WD-V3) with an MPU6050 (`WHO_AM_I` 0x68), read from the once-
 
 While undisturbed the board scored about 0.1. Bursts of low-frequency movement raised the alarm, and it returned to `HEALTHY` once they stopped. The baseline was still there after a reset. The sensor connection dropped out several times, most likely a loose contact, and the firmware reconnected by itself each time.
 
-Not yet tested on hardware: a real machine with a known fault, and the dashboard over Wi-Fi, which has been checked with simulated readings only.
+The OLED and the dashboard, opened on a phone over the board's own Wi-Fi, both showed the anomaly.
+
+Not yet tested: a real machine with a known fault.
 
 ## Troubleshooting
 
