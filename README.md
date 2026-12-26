@@ -13,12 +13,12 @@ All of the processing happens on the ESP32. There is no cloud service, no PC and
 ## Highlights
 
 - **1 kHz sampling through the sensor FIFO**, with overflow detection, so a busy CPU or bus does not silently lose data.
-- **512-point FFT on three axes**, packing two real axes into one complex transform. The summed spectrum does not depend on how the sensor is mounted.
+- **512-point FFT on three axes in about 1 ms**, packing two real axes into one complex transform. The summed spectrum does not depend on how the sensor is mounted.
 - **On-device learning.** Eight features are modelled with a mean and full covariance, and scored with the Mahalanobis distance. The alarm limit is a 99.9 % statistical prediction limit, checked on held-out data.
 - **Explains its alarms** by naming the feature that moved most and by how many standard deviations.
 - **Measures its own sample clock** against the ESP32 crystal and corrects the frequency axis.
 - **Live web dashboard** over the board's own WPA2 Wi-Fi network, with a random key per board.
-- **Survives real wiring.** The sensor and display can be unplugged and reconnected while it runs, and the learned baseline is kept in flash.
+- **Survives real wiring.** If the sensor drops off the bus, the firmware finds it again without a restart. The learned baseline is kept in flash.
 - **Tested off the board.** The signal processing and the model are plain C, unit tested on a PC and in CI with address and undefined behaviour sanitizers.
 
 ## Parts
@@ -129,7 +129,7 @@ flowchart LR
 | Decision | Reason |
 |---|---|
 | Read the FIFO on a timer and leave the INT pin unused | An interrupt per sample would wake the CPU 1000 times a second. The FIFO holds 170 ms, so polling every 20 ms leaves a wide margin and saves a wire |
-| Sample and analyse in one task | Analysis is much shorter than the FIFO depth, so a second task and a queue would add complexity without benefit |
+| Sample and analyse in one task | Analysis takes 1.1 ms and the FIFO holds 170 ms, so a second task and a queue would add complexity without benefit |
 | Send the OLED one 8-row page at a time | A full frame holds the shared bus for about 25 ms. Separate pages let the sensor read in between |
 | 184 Hz low-pass filter in the sensor | Reduces aliasing before the 1 kHz sampling, where software can no longer remove it |
 | Statistical model and not a neural network | It trains on the device in 45 seconds from normal data only, which suits machines where fault recordings do not exist, and every alarm can be explained |
@@ -153,7 +153,22 @@ The tests check the FFT against known tones, energy conservation, independence f
 
 0.77 s is the shortest time the debounce allows. These numbers come from simulation. Real machines vary more, so treat them as evidence that the algorithm works and not as field accuracy.
 
-**Hardware status.** CI builds the complete firmware for the ESP32 on every push. On a DevKit V1 (ESP32-D0WD-V3) the firmware boots, starts its Wi-Fi network and drives the OLED bus without errors. Measurements with the MPU6050 connected (analysis time, true sample rate, lost samples) have not been recorded here yet.
+### Measured on the board
+
+DevKit V1 (ESP32-D0WD-V3) with an MPU6050 (`WHO_AM_I` 0x68) resting on a desk, read from the serial log over two runs of about one minute each:
+
+| Measurement | Result |
+|---|---|
+| Analysis time per 256 ms window | 1.1 ms typical, about 0.4 % of one core |
+| Longest pass, including the flash write after learning | 6.6 ms, against a FIFO that holds 170 ms |
+| True sample rate | 1001.1 to 1001.4 Hz, and the frequency axis is corrected for it |
+| FIFO overflows | 0 |
+| Vibration level at rest, including sensor noise | 6 mg RMS |
+| Learning, from BOOT press to `HEALTHY` | 43 s |
+
+At rest the board scored about 0.1. Moving it raised the alarm, and it returned to `HEALTHY` when left still. The baseline was still there after a reset. A loose sensor wire dropped the connection several times, and the firmware reconnected by itself each time.
+
+Not yet tested on hardware: a real machine with a known fault, and the dashboard over Wi-Fi, which has been checked with simulated readings only.
 
 ## Troubleshooting
 
@@ -164,6 +179,7 @@ The tests check the FFT against known tones, energy conservation, independence f
 | OLED picture shifted by two columns | The module uses an SH1106 controller and not an SSD1306 |
 | `BASELINE UNSTABLE` | The machine was changing speed, or the sensor was touched. Let it settle and hold BOOT again |
 | Frequent false alarms | Learn again with the machine warm. Check that the sensor is mounted firmly |
+| Display switches between `MPU6050 NOT FOUND` and the spectrum | A loose sensor wire or an unsoldered header pin |
 | `lost` counter rises | Wires too long or a poor breadboard contact on the I2C lines |
 
 ## Limits
