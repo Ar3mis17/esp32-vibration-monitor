@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vibration monitor</title>
+<style>
+:root{color-scheme:light;--page:#f4f5f6;--card:#fff;--ink:#191919;--ink2:#666;--line:#dfe1e4;
+  --series:#257de0;--fill:#cce3fd;--good:#0aac23;--warn:#fbb315;--bad:#dc3c3d}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#101112;--card:#191919;--ink:#efefef;
+  --ink2:#9c9c9c;--line:#333;--series:#338ced;--fill:#1b3653}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.45 system-ui,"Segoe UI",Roboto,sans-serif}
+main{max-width:920px;margin:auto;padding:20px 16px 32px;display:grid;gap:14px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{font-size:1.05rem;font-weight:600;margin:0}
+h2{font-size:.95rem;font-weight:600;margin:0}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);
+  background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink2)}
+button:focus-visible,svg:focus-visible,summary:focus-visible{outline:2px solid var(--series);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+#state{display:flex;gap:14px;align-items:center;min-height:92px}
+#icon{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:20px;
+  font-weight:700;color:#fff;background:var(--ink2)}
+#icon.good{background:var(--good)}#icon.bad{background:var(--bad)}#icon.warn{background:var(--warn);color:#191919}
+#title{font-size:1.5rem;font-weight:650;line-height:1.2}
+#detail,.note{color:var(--ink2)}
+.note{font-size:.85rem;margin:0}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.tiles .note{white-space:nowrap}
+.num{font-size:1.6rem;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.25}
+.num small{font-size:.85rem;font-weight:400;color:var(--ink2)}
+.plot{position:relative;margin-top:10px}
+svg{display:block;width:100%;height:210px;overflow:visible;touch-action:pan-y}
+svg text{fill:var(--ink2);font-size:12px}
+.grid{stroke:var(--line)}.area{fill:var(--fill)}.limit{stroke:var(--bad);stroke-dasharray:5 4}
+.curve{fill:none;stroke:var(--series);stroke-width:2;stroke-linejoin:round}
+.cross{stroke:var(--ink2)}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--card);border:1px solid var(--line);
+  border-radius:8px;padding:6px 10px;font-size:.85rem;white-space:nowrap;color:var(--ink2)}
+.tip b{color:var(--ink);display:block;font-size:.95rem}
+summary{cursor:pointer;min-height:28px}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:8px}
+td,th{padding:3px 20px 3px 0;text-align:right;font-size:.85rem}
+.stale section,.stale .tiles{opacity:.45}
+@media (max-width:620px){.tiles{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<main id="app">
+  <header><h1>Vibration monitor</h1><button id="learn">Learn new baseline</button></header>
+  <div class="card" id="state" role="status">
+    <div id="icon" aria-hidden="true">?</div>
+    <div><div id="title">Connecting</div><div id="detail">Waiting for the first reading.</div></div>
+  </div>
+  <div class="tiles">
+    <div class="card"><div class="num" id="score">-</div><p class="note">Anomaly score, limit 1</p></div>
+    <div class="card"><div class="num" id="rms">-</div><p class="note">Acceleration RMS</p></div>
+    <div class="card"><div class="num" id="vel">-</div><p class="note">Velocity RMS</p></div>
+    <div class="card"><div class="num" id="peak">-</div><p class="note">Strongest frequency</p></div>
+  </div>
+  <section class="card"><h2>Acceleration spectrum</h2><p class="note">mg RMS per frequency bin, all three axes</p>
+    <div class="plot" id="spec"></div></section>
+  <section class="card"><h2>Anomaly score, last two minutes</h2><p class="note">Drawn up to 5. Above the dashed line for three windows raises the alarm.</p>
+    <div class="plot" id="hist"></div></section>
+  <details class="card"><summary>Spectrum as a table</summary><table><thead><tr><th>Hz</th><th>mg RMS</th></tr></thead><tbody id="rows"></tbody></table></details>
+  <p class="note" id="foot"></p>
+</main>
+<script>
+const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
+const SPAN = 120, history = [];
+let last = -1, peakHold = 1;
+
+// Small line chart: grid, area, curve, optional limit line, crosshair with tooltip.
+function chart(box, label, fmt) {
+  const svg = document.createElementNS(NS, 'svg'), tip = document.createElement('div');
+  svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', label); svg.tabIndex = 0;
+  tip.className = 'tip'; tip.hidden = true; box.append(svg, tip);
+  let d = null, at = null;
+  const L = 38, B = 22, T = 8;
+  const add = (tag, attrs, text) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    svg.append(e);
+  };
+  function draw() {
+    const W = svg.clientWidth, H = svg.clientHeight;
+    if (!d || !W) return;
+    const X = x => L + (x - d.x0) / (d.x1 - d.x0) * (W - L - 6);
+    const Y = y => H - B - Math.min(y / d.ymax, 1) * (H - B - T);
+    svg.replaceChildren();
+    for (let i = 0; i <= 2; i++) {
+      const v = d.ymax * i / 2;
+      add('line', {class: 'grid', x1: L, x2: W - 6, y1: Y(v), y2: Y(v)});
+      add('text', {x: L - 6, y: Y(v) + 4, 'text-anchor': 'end'}, +v.toPrecision(3));
+    }
+    for (const t of d.xticks) add('text', {x: X(t), y: H - 4, 'text-anchor': t === d.x1 ? 'end' : 'middle'}, d.xfmt(t));
+    if (d.pts.length > 1) {
+      const p = d.pts.map(q => X(q[0]).toFixed(1) + ' ' + Y(q[1]).toFixed(1)).join('L');
+      if (d.fill) add('path', {class: 'area', d: `M${X(d.pts[0][0])} ${Y(0)}L${p}L${X(d.pts.at(-1)[0])} ${Y(0)}Z`});
+      add('path', {class: 'curve', d: 'M' + p});
+    }
+    if (d.limit) add('line', {class: 'limit', x1: L, x2: W - 6, y1: Y(d.limit), y2: Y(d.limit)});
+    tip.hidden = at == null || !d.pts.length;
+    if (tip.hidden) return;
+    const x = d.x0 + (at - L) / (W - L - 6) * (d.x1 - d.x0);
+    const q = d.pts.reduce((a, b) => Math.abs(b[0] - x) < Math.abs(a[0] - x) ? b : a);
+    add('line', {class: 'cross', x1: X(q[0]), x2: X(q[0]), y1: T, y2: H - B});
+    const [strong, weak] = fmt(q), b = document.createElement('b');
+    b.textContent = strong; tip.replaceChildren(b, weak);
+    tip.style.left = Math.max(0, Math.min(X(q[0]) + 10, W - tip.offsetWidth)) + 'px';
+  }
+  svg.onpointermove = e => { at = e.offsetX; draw(); };
+  svg.onpointerleave = svg.onblur = () => { at = null; draw(); };
+  svg.onkeydown = e => {
+    const step = {ArrowLeft: -6, ArrowRight: 6}[e.key];
+    if (step) { at = Math.min(svg.clientWidth, Math.max(L, (at ?? svg.clientWidth / 2) + step)); draw(); e.preventDefault(); }
+  };
+  addEventListener('resize', draw);
+  return data => { d = data; draw(); };
+}
+
+const spec = chart($('spec'), 'Acceleration spectrum, 6 to 199 Hz', q => [q[1].toFixed(2) + ' mg', q[0].toFixed(1) + ' Hz']);
+const hist = chart($('hist'), 'Anomaly score over time', q => [q[1].toFixed(2), Math.round(-q[0]) + ' s ago']);
+
+const STATES = {
+  NO_SENSOR: ['warn', '!', 'Sensor not found', () => 'Check the MPU6050 wiring: SDA to D21, SCL to D22, VCC to 3V3.'],
+  NO_MODEL: ['', '?', 'No baseline yet', () => 'Run the machine normally, then learn a baseline.'],
+  LEARNING: ['', '…', 'Learning', s => s.progress + ' % done. Keep the machine running normally.'],
+  UNSTABLE: ['warn', '!', 'Baseline rejected', () => 'The machine changed while learning. Let it settle and try again.'],
+  HEALTHY: ['good', '✓', 'Healthy', () => 'Vibration matches the learned baseline.'],
+  ALARM: ['bad', '!', 'Anomaly', s => `Largest change: ${s.cause}, ${Math.abs(s.sigma).toFixed(0)} sigma ${s.sigma > 0 ? 'above' : 'below'} baseline.`],
+};
+
+function setState(cls, icon, title, detail) {
+  $('icon').className = cls; $('icon').textContent = icon;
+  // Rewriting unchanged text would make screen readers repeat it four times a second.
+  if ($('title').textContent !== title) $('title').textContent = title;
+  if ($('detail').textContent !== detail) $('detail').textContent = detail;
+}
+
+function num(id, value, unit) {
+  const u = document.createElement('small');
+  u.textContent = unit ? ' ' + unit : '';
+  $(id).replaceChildren(value, u);
+}
+
+function show(s) {
+  const [cls, icon, title, detail] = STATES[s.state], now = Date.now() / 1000;
+  const scored = s.state === 'HEALTHY' || s.state === 'ALARM';
+  setState(cls, icon, title, detail(s));
+  num('score', scored ? s.score.toFixed(2) : '-');
+  num('rms', s.rms.toFixed(1), 'mg');
+  num('vel', s.vel.toFixed(2), 'mm/s');
+  num('peak', s.peak.toFixed(1), 'Hz');
+  $('foot').textContent = `Sample rate ${s.fs.toFixed(1)} Hz, analysis ${(s.dsp_us / 1000).toFixed(1)} ms per 256 ms window, ` +
+    `${s.lost} FIFO overflows, crest factor ${s.crest.toFixed(1)}, kurtosis ${s.kurt.toFixed(1)}.`;
+
+  const pts = s.spec.map((v, i) => [(s.k0 + i) * s.df, v]);
+  const max = Math.max(...s.spec, 0.5);
+  peakHold = max > peakHold ? max : Math.max(max, peakHold * 0.97); // grows at once, shrinks slowly
+  const mag = 10 ** Math.floor(Math.log10(peakHold)), nice = [1, 2, 5, 10].find(m => m * mag >= peakHold) * mag;
+  spec({pts, x0: 0, x1: 200, ymax: nice, fill: true, xticks: [0, 50, 100, 150, 200], xfmt: t => t + (t === 200 ? ' Hz' : '')});
+
+  if (scored) history.push([now, s.score]);
+  while (history.length && now - history[0][0] > SPAN) history.shift();
+  hist({pts: history.map(h => [h[0] - now, h[1]]), x0: -SPAN, x1: 0, ymax: 5, limit: 1,
+        xticks: [-120, -90, -60, -30, 0], xfmt: t => t ? t + ' s' : 'now'});
+
+  if (document.querySelector('details').open)
+    $('rows').replaceChildren(...pts.map(p => {
+      const tr = document.createElement('tr');
+      for (const v of [p[0].toFixed(1), p[1].toFixed(3)]) tr.insertCell().textContent = v;
+      return tr;
+    }));
+}
+
+async function poll() {
+  try {
+    const r = await fetch('/api/status', {signal: AbortSignal.timeout(3000)});
+    const s = await r.json();
+    $('app').classList.remove('stale');
+    if (s.w !== last || s.state === 'NO_SENSOR') show(s);
+    last = s.w;
+  } catch {
+    $('app').classList.add('stale');
+    setState('warn', '!', 'No connection', 'Check that this device is still on the monitor\'s Wi-Fi.');
+    last = -1;
+  }
+  setTimeout(poll, 200);
+}
+
+$('learn').onclick = async () => {
+  if (confirm('Replace the stored baseline? Learning takes about 45 seconds and the machine should run normally.'))
+    await fetch('/api/learn', {method: 'POST'}).catch(() => {}); // poll() reports a lost connection
+};
+poll();
+</script>
+</body>
+</html>
