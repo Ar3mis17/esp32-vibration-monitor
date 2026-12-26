@@ -11,6 +11,10 @@ jobs:
           gcc -std=c17 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined \
               -Imain test/test_vib.c main/vib.c main/screen.c -lm -o test_vib
           ./test_vib
+      - run: |
+          gcc -std=c17 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined \
+              -Imain tools/evaluate.c main/vib.c -lm -o evaluate
+          python3 test/test_tools.py ./evaluate
   firmware:
     runs-on: ubuntu-latest
     container: espressif/idf:v6.1.1

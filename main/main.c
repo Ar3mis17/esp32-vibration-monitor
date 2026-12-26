@@ -10,6 +10,7 @@
 #include "freertos/task.h"
 #include "mpu6050.h"
 #include "nvs_flash.h"
+#include "record.h"
 #include "screen.h"
 #include "ssd1306.h"
 #include "web.h"
@@ -118,15 +119,18 @@ static void vib_task(void *arg)
             n = mpu6050_read(&win[fill], room);
             if (n == MPU_ERROR) {
                 ESP_LOGW(TAG, "sensor stopped answering");
+                record_gap();
                 sensor_ok = false;
                 break;
             }
             if (n == MPU_OVERFLOW) {
                 s.overflows++;
+                record_gap();
                 fill = 0;
                 t0 = 0;
                 break;
             }
+            record_push(&win[fill], n);
             fill += n;
             counted += n;
 
@@ -243,6 +247,7 @@ void app_main(void)
     ESP_ERROR_CHECK(gpio_set_direction(PIN_BUTTON, GPIO_MODE_INPUT));
     ESP_ERROR_CHECK(gpio_set_pull_mode(PIN_BUTTON, GPIO_PULLUP_ONLY));
 
+    record_init();
     lock = xSemaphoreCreateMutex();
     vib_init();
     const net_info_t *net = web_start();

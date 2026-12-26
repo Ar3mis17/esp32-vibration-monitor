@@ -20,6 +20,7 @@ All of the processing happens on the ESP32. There is no cloud service, no PC and
 - **Live web dashboard** over the board's own WPA2 Wi-Fi network, with a random key per board.
 - **Survives real wiring.** If the sensor drops off the bus, the firmware finds it again without a restart. The learned baseline is kept in flash.
 - **Tested off the board.** The signal processing and the model are plain C, unit tested on a PC and in CI with address and undefined behaviour sanitizers.
+- **Tools for a real dataset.** A recorder saves labelled raw sessions from the board and rejects any with missing samples. An evaluator then runs the firmware's own model on sessions it was not trained on. See [Dataset and evaluation](#dataset-and-evaluation).
 
 ## Parts
 
@@ -170,7 +171,7 @@ While undisturbed the board scored about 0.1. Bursts of low-frequency movement r
 
 The OLED and the dashboard, opened on a phone over the board's own Wi-Fi, both showed the anomaly.
 
-Not yet tested: a real machine with a known fault.
+Not yet tested: a real machine with a known fault. The next sections describe the tools for doing so.
 
 ## Inference optimization
 
@@ -190,6 +191,49 @@ Timed on the ESP32 at 240 MHz with the CPU cycle counter, median of 60 runs. The
 Moving the code to internal RAM did not change the typical time, and `-O3` was slightly slower at 428 µs, so neither is used.
 
 The results are the same as before. Run side by side on the board, the two versions differed by at most 0.001 % in the spectrum and 0.000003 in any feature. The earlier version is `main/vib.c` in commit `291c77b`.
+
+## Dataset and evaluation
+
+The simulated tests show that the algorithm works. Only recordings from a real machine can show how often it raises false alarms and which faults it misses. The tools below use the same `main/vib.c` as the firmware, so they measure the model that runs on the board.
+
+**Status: no real dataset has been recorded yet, so this page gives no accuracy figure for a real machine.** The tools are tested in CI with simulated sessions. On the board, a 46 second recording had no missing samples, and the RMS calculated from it matched the firmware's own log in all 44 windows compared.
+
+### Record sessions
+
+```sh
+python tools/record.py normal
+python tools/record.py imbalance --note "tape on one blade"
+```
+
+Each run saves one session of two minutes in `data/<condition>/` as a WAV file with three channels, and lists it in `data/sessions.csv`. The monitor keeps working while it records. Every sample is numbered and every block carries a checksum, so the recorder can tell when something is missing and does not save that session. The script needs `pyserial`, which the ESP-IDF terminal already has.
+
+For results that can be trusted:
+
+1. Use one machine at one speed and leave the sensor mounted, as in normal use.
+2. Record at least six normal sessions and three of each fault. Stop and restart the machine between sessions, and spread them over several hours or days.
+3. Alternate normal and fault sessions. Otherwise a slow change, such as the machine warming up, can look like a fault.
+4. Remove the fault and apply it again for each fault session. Unplug the machine before touching it, and keep the guards on while it runs.
+5. Fix the features and limits before looking at the results. If they are changed afterwards, record new sessions for the final figures.
+
+### Evaluate
+
+```sh
+gcc -O2 -Imain tools/evaluate.c main/vib.c -lm -o evaluate
+./evaluate data/*/*.wav
+```
+
+PowerShell does not expand the wildcard, so use `.\evaluate.exe (Get-Item data\*\*.wav).FullName` there.
+
+Each normal session takes a turn as the training data, and the model is tested only on the other sessions. The report shows:
+
+- how many test runs raised an alarm for each condition, and how long that took
+- the share of single windows over the limit, and the AUC, which is the chance that a fault window scores above a normal one
+- the false alarm rate with a 95 % confidence limit
+- the same figures for a simple alarm on the overall vibration level, to show whether the model is worth its extra complexity
+
+The amount of normal recording limits what can be claimed. No false alarms in one hour only shows that the rate is below 3 per hour, so a claim of less than 0.3 per hour needs ten hours. `--seconds 3600` records a longer session.
+
+`python test/test_tools.py ./evaluate` checks both tools without a board.
 
 ## Troubleshooting
 
@@ -219,7 +263,11 @@ The results are the same as before. Run side by side on the board, the two versi
 | `main/screen.c` | OLED pages and font (portable C) |
 | `main/mpu6050.c`, `main/ssd1306.c` | Device drivers |
 | `main/web.c`, `main/index.html` | Access point, JSON API, dashboard |
+| `main/record.c` | Raw sample stream for the recorder |
+| `tools/record.py` | Saves labelled sessions from the board |
+| `tools/evaluate.c` | Tests the firmware's model on recorded sessions |
 | `test/test_vib.c` | Host tests and machine simulator |
+| `test/test_tools.py` | Tests for the recorder and evaluator |
 
 ## License
 
