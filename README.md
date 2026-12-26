@@ -155,18 +155,18 @@ The tests check the FFT against known tones, energy conservation, independence f
 
 ### Measured on the board
 
-DevKit V1 (ESP32-D0WD-V3) with an MPU6050 (`WHO_AM_I` 0x68) resting on a desk, read from the serial log over two runs of about one minute each:
+DevKit V1 (ESP32-D0WD-V3) with an MPU6050 (`WHO_AM_I` 0x68), read from the once-a-second serial log over two runs of about one minute each:
 
 | Measurement | Result |
 |---|---|
 | Analysis time per 256 ms window | 1.1 ms typical, about 0.4 % of one core |
-| Longest pass, including the flash write after learning | 6.6 ms, against a FIFO that holds 170 ms |
+| Longest logged pass, which included the flash write after learning | 6.6 ms, against a FIFO that holds 170 ms |
 | True sample rate | 1001.1 to 1001.4 Hz, and the frequency axis is corrected for it |
 | FIFO overflows | 0 |
 | Vibration level at rest, including sensor noise | 6 mg RMS |
-| Learning, from BOOT press to `HEALTHY` | 43 s |
+| Learning, from BOOT press to `HEALTHY` | 44 s |
 
-At rest the board scored about 0.1. Moving it raised the alarm, and it returned to `HEALTHY` when left still. The baseline was still there after a reset. A loose sensor wire dropped the connection several times, and the firmware reconnected by itself each time.
+While undisturbed the board scored about 0.1. Bursts of low-frequency movement raised the alarm, and it returned to `HEALTHY` once they stopped. The baseline was still there after a reset. The sensor connection dropped out several times, most likely a loose contact, and the firmware reconnected by itself each time.
 
 Not yet tested on hardware: a real machine with a known fault, and the dashboard over Wi-Fi, which has been checked with simulated readings only.
 
