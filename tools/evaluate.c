@@ -172,9 +172,9 @@ static double poisson_upper(int events)
 {
     double lo = 0, hi = 10 + 3.0 * events;
     for (int i = 0; i < 60; i++) {
-        double mid = (lo + hi) / 2, term = exp(-mid), sum = term;
-        for (int k = 1; k <= events; k++)
-            sum += term *= mid / k;
+        double mid = (lo + hi) / 2, sum = 0;
+        for (int k = 0; k <= events; k++)
+            sum += exp(k * log(mid) - mid - lgamma(k + 1.0)); // logs, because exp(-mid) alone can underflow
         if (sum > 0.05)
             lo = mid;
         else

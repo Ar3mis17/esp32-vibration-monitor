@@ -48,24 +48,28 @@ def simulate(rng, first, second, seconds=60):
     return out.tobytes()
 
 
-def test_evaluate(program):
-    rng = random.Random(1)
-    # "shifted" moves energy into the second harmonic but keeps the overall level the
-    # same, so a level alarm must miss it and the model must not.
-    first, second = 0.050, 0.010
-    level = 2 * first ** 2 + second ** 2
-    shifted = math.sqrt((level - 0.030 ** 2) / 2)
-    plan = {"normal": [(first, second)] * 3, "imbalance": [(1.5 * first, second)] * 2, "shifted": [(shifted, 0.030)] * 2}
+def evaluate(program, rng, plan):
     with tempfile.TemporaryDirectory() as tmp:
         files = []
         for name, sessions in plan.items():
             for i, s in enumerate(sessions, 1):
                 files.append(pathlib.Path(tmp, name, f"{i:02}.wav"))
                 record.save(files[-1], simulate(rng, *s))
-        text = subprocess.run([program, *files], check=True, capture_output=True, text=True).stdout
-        one = subprocess.run([program, files[0]], capture_output=True, text=True)
-    print(text)
-    model, level_only = text.split("Comparison:")
+        return subprocess.run([program, *files], capture_output=True, text=True)
+
+
+def test_evaluate(program):
+    rng = random.Random(1)
+    # "shifted" moves energy into the second harmonic but keeps the overall level the
+    # same, so a level alarm must miss it and the model must not.
+    first, second = 0.050, 0.010
+    level = 2 * first ** 2 + second ** 2
+    healthy, imbalance = (first, second), (1.5 * first, second)
+    shifted = (math.sqrt((level - 0.030 ** 2) / 2), 0.030)
+    r = evaluate(program, rng, {"normal": [healthy] * 3, "imbalance": [imbalance] * 2, "shifted": [shifted] * 2})
+    assert r.returncode == 0, r.stderr
+    print(r.stdout)
+    model, level_only = r.stdout.split("Comparison:")
 
     def row(table, name):
         cells = next(line for line in table.splitlines() if line.startswith(f"| {name} ")).split("|")
@@ -76,6 +80,15 @@ def test_evaluate(program):
     assert row(model, "shifted") == (6, 6)
     assert row(level_only, "imbalance") == (6, 6)
     assert row(level_only, "shifted") == (6, 0)
+
+    # One "normal" session is really a fault, so it causes 3 false alarms as test data and
+    # 3 as training data. With each recording counted once that is 2 in 4 * 233 windows,
+    # and the 95 % Poisson limit for 2 events is 6.296.
+    r = evaluate(program, rng, {"normal": [healthy] * 3 + [imbalance]})
+    model = r.stdout.split("Comparison:")[0]
+    assert "False alarms: 6 in" in model and "below 95.0 per hour" in model, r.stdout + r.stderr
+
+    one = evaluate(program, rng, {"normal": [healthy]})
     assert one.returncode and "two normal sessions" in one.stderr
 
 
