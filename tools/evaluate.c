@@ -280,5 +280,7 @@ int main(int argc, char **argv)
     float *normal = grow(NULL, windows * sizeof(float)), *fault = grow(NULL, windows * sizeof(float));
     evaluate(false, normal, fault);
     evaluate(true, normal, fault);
+    free(normal);
+    free(fault);
     return 0;
 }
