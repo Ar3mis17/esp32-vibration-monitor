@@ -201,3 +201,7 @@ Not yet tested: a real machine with a known fault.
 | `main/mpu6050.c`, `main/ssd1306.c` | Device drivers |
 | `main/web.c`, `main/index.html` | Access point, JSON API, dashboard |
 | `test/test_vib.c` | Host tests and machine simulator |
+
+## License
+
+Released under the [MIT License](LICENSE). The 5x7 font in `main/screen.c` comes from the Adafruit GFX Library and stays under its own [BSD license](third_party/Adafruit-GFX-LICENSE.txt).
