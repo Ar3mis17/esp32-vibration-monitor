@@ -24,63 +24,84 @@ static const float sd_floor[VIB_FEATS] = {.05f, .05f, .05f, .05f, .05f, .05f, .2
 // p(n+1)(n-1) / (n(n-p)) * F(0.999; p, n-p)
 #define T2_LIMIT 30.6f
 
-static float cos_t[VIB_N / 2], sin_t[VIB_N / 2], hann[VIB_N];
+static float cos_t[VIB_N * 3 / 4], sin_t[VIB_N * 3 / 4], hann[VIB_N];
+static uint16_t rev[VIB_N]; // bit-reversed index, the input order the FFT needs
 
 void vib_init(void)
 {
-    for (int i = 0; i < VIB_N / 2; i++) {
+    for (int i = 0; i < VIB_N * 3 / 4; i++) {
         cos_t[i] = cosf(2 * PI * i / VIB_N);
         sin_t[i] = sinf(2 * PI * i / VIB_N);
     }
-    for (int i = 0; i < VIB_N; i++)
+    for (int i = 0; i < VIB_N; i++) {
         hann[i] = 0.5f - 0.5f * cosf(2 * PI * i / VIB_N);
+        rev[i] = rev[i / 2] / 2 + (i % 2) * (VIB_N / 2);
+    }
 }
 
-// In-place radix-2 decimation-in-time FFT.
-static void fft(float *re, float *im)
+// In-place FFT of n = 512 or 256 points, input in bit-reversed order.
+// One radix-4 pass replaces two radix-2 passes with fewer multiplications and
+// half the memory traffic.
+static void fft(float *re, float *im, int n)
 {
-    for (int i = 1, j = 0; i < VIB_N; i++) {
-        int bit = VIB_N >> 1;
-        for (; j & bit; bit >>= 1)
-            j ^= bit;
-        j ^= bit;
-        if (i < j) {
-            float t = re[i]; re[i] = re[j]; re[j] = t;
-            t = im[i]; im[i] = im[j]; im[j] = t;
+    int q = 1;
+    if (n == VIB_N) { // 512 is not a power of 4, so start with one radix-2 pass
+        for (int i = 0; i < n; i += 2) {
+            float tr = re[i + 1], ti = im[i + 1];
+            re[i + 1] = re[i] - tr;
+            im[i + 1] = im[i] - ti;
+            re[i] += tr;
+            im[i] += ti;
         }
+        q = 2;
     }
-    for (int len = 2; len <= VIB_N; len <<= 1) {
-        int half = len / 2, step = VIB_N / len;
-        for (int i = 0; i < VIB_N; i += len) {
-            for (int k = 0; k < half; k++) {
-                int a = i + k, b = a + half;
-                float wr = cos_t[k * step], wi = -sin_t[k * step];
-                float tr = re[b] * wr - im[b] * wi;
-                float ti = re[b] * wi + im[b] * wr;
-                re[b] = re[a] - tr;
-                im[b] = im[a] - ti;
-                re[a] += tr;
-                im[a] += ti;
+    for (; q < n; q *= 4) {
+        int step = VIB_N / (4 * q);
+        for (int k = 0; k < q; k++) {
+            float c1 = cos_t[k * step], s1 = sin_t[k * step];
+            float c2 = cos_t[2 * k * step], s2 = sin_t[2 * k * step];
+            float c3 = cos_t[3 * k * step], s3 = sin_t[3 * k * step];
+            for (int i = k; i < n; i += 4 * q) {
+                float *r = re + i, *m = im + i;
+                float br = r[q] * c2 + m[q] * s2, bi = m[q] * c2 - r[q] * s2;
+                float cr = r[2 * q] * c1 + m[2 * q] * s1, ci = m[2 * q] * c1 - r[2 * q] * s1;
+                float dr = r[3 * q] * c3 + m[3 * q] * s3, di = m[3 * q] * c3 - r[3 * q] * s3;
+                float pr = r[0] + br, pi = m[0] + bi, qr = r[0] - br, qi = m[0] - bi;
+                float sr = cr + dr, si = ci + di, tr = cr - dr, ti = ci - di;
+                r[0] = pr + sr;
+                m[0] = pi + si;
+                r[q] = qr + ti;
+                m[q] = qi - tr;
+                r[2 * q] = pr - sr;
+                m[2 * q] = pi - si;
+                r[3 * q] = qr - ti;
+                m[3 * q] = qi + tr;
             }
         }
     }
 }
 
-// Adds the one-sided power of both real signals packed in re + j*im.
+// One-sided power of all three axes. x and y share one complex transform:
 // |X[k]|^2 + |Y[k]|^2 = (|Z[k]|^2 + |Z[N-k]|^2) / 2, so no unpacking is needed.
-static void add_power(float *re, float *im, float *spec)
+// z went through a half-length transform as z[even] + j*z[odd] and is rebuilt here.
+static void power_spectrum(const float *re, const float *im, const float *zr, const float *zi, float *spec)
 {
     const float scale = 1.0f / (0.375f * VIB_N * VIB_N); // Hann: sum(w^2) = 3N/8
-    fft(re, im);
+    spec[0] = 0;
     for (int k = 1; k < VIB_BIN_HI; k++) {
-        int m = VIB_N - k;
-        spec[k] += scale * (re[k] * re[k] + im[k] * im[k] + re[m] * re[m] + im[m] * im[m]);
+        int m = VIB_N - k, h = VIB_N / 2 - k;
+        float ar = zr[k] + zr[h], ai = zi[k] - zi[h];
+        float br = zi[k] + zi[h], bi = zr[h] - zr[k];
+        float xr = ar + br * cos_t[k] + bi * sin_t[k];
+        float xi = ai + bi * cos_t[k] - br * sin_t[k];
+        spec[k] = scale * (re[k] * re[k] + im[k] * im[k] + re[m] * re[m] + im[m] * im[m] +
+                           0.5f * (xr * xr + xi * xi));
     }
 }
 
 void vib_analyze(const vib_sample_t win[VIB_N], float fs, vib_result_t *out)
 {
-    static float re[VIB_N], im[VIB_N], zr[VIB_N], zi[VIB_N];
+    static float re[VIB_N], im[VIB_N], zs[VIB_N];
     const float tiny = 1e-12f; // keeps log and division finite if the sensor freezes
 
     float mx = 0, my = 0, mz = 0;
@@ -102,10 +123,10 @@ void vib_analyze(const vib_sample_t win[VIB_N], float fs, vib_result_t *out)
         m4 += a2 * a2;
         if (a2 > peak2)
             peak2 = a2;
-        re[i] = x * hann[i];
-        im[i] = y * hann[i];
-        zr[i] = z * hann[i];
-        zi[i] = 0;
+        int j = rev[i];
+        re[j] = x * hann[i];
+        im[j] = y * hann[i];
+        zs[j] = z * hann[i]; // even samples land in the first half, odd ones in the second
     }
     m2 = m2 / VIB_N + tiny;
     m4 = m4 / VIB_N + tiny * tiny;
@@ -113,9 +134,9 @@ void vib_analyze(const vib_sample_t win[VIB_N], float fs, vib_result_t *out)
     out->kurtosis = m4 / (m2 * m2);
     out->crest = sqrtf(peak2 / m2);
 
-    memset(out->spec, 0, sizeof(out->spec));
-    add_power(re, im, out->spec);
-    add_power(zr, zi, out->spec);
+    fft(re, im, VIB_N);
+    fft(zs, zs + VIB_N / 2, VIB_N / 2);
+    power_spectrum(re, im, zs, zs + VIB_N / 2, out->spec);
 
     const float *p = out->spec;
     const float df = fs / VIB_N;

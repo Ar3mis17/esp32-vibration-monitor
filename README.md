@@ -13,7 +13,7 @@ All of the processing happens on the ESP32. There is no cloud service, no PC and
 ## Highlights
 
 - **1 kHz sampling through the sensor FIFO**, with overflow detection, so a busy CPU or bus does not silently lose data.
-- **512-point FFT on three axes in about 1 ms**, packing two real axes into one complex transform. The summed spectrum does not depend on how the sensor is mounted.
+- **Each 512-sample window analysed in 0.5 ms**, down from 1.1 ms after [profiling on the board](#inference-optimization). Two real axes are packed into one complex FFT, and the summed spectrum does not depend on how the sensor is mounted.
 - **On-device learning.** Eight features are modelled with a mean and full covariance, and scored with the Mahalanobis distance. The alarm limit is a 99.9 % statistical prediction limit, checked on held-out data.
 - **Explains its alarms** by naming the feature that moved most and by how many standard deviations.
 - **Measures its own sample clock** against the ESP32 crystal and corrects the frequency axis.
@@ -129,7 +129,7 @@ flowchart LR
 | Decision | Reason |
 |---|---|
 | Read the FIFO on a timer and leave the INT pin unused | An interrupt per sample would wake the CPU 1000 times a second. The FIFO holds 170 ms, so polling every 20 ms leaves a wide margin and saves a wire |
-| Sample and analyse in one task | Analysis takes 1.1 ms and the FIFO holds 170 ms, so a second task and a queue would add complexity without benefit |
+| Sample and analyse in one task | Analysis takes 0.5 ms and the FIFO holds 170 ms, so a second task and a queue would add complexity without benefit |
 | Send the OLED one 8-row page at a time | A full frame holds the shared bus for about 25 ms. Separate pages let the sensor read in between |
 | 184 Hz low-pass filter in the sensor | Reduces aliasing before the 1 kHz sampling, where software can no longer remove it |
 | Statistical model and not a neural network | It trains on the device in 45 seconds from normal data only, which suits machines where fault recordings do not exist, and every alarm can be explained |
@@ -140,7 +140,7 @@ flowchart LR
 gcc -O2 -Imain test/test_vib.c main/vib.c main/screen.c -lm -o test_vib && ./test_vib
 ```
 
-The tests check the FFT against known tones, energy conservation, independence from mounting angle, a frozen sensor, rejection of an unstable baseline, and the alarm debounce. They then train on a simulated 25 Hz machine with 6 mg of sensor noise per axis and inject faults:
+The tests check the FFT against a direct DFT and known tones, energy conservation, independence from mounting angle, a frozen sensor, rejection of an unstable baseline, and the alarm debounce. They then train on a simulated 25 Hz machine with 6 mg of sensor noise per axis and inject faults:
 
 | Simulated case | Result |
 |---|---|
@@ -155,14 +155,14 @@ The tests check the FFT against known tones, energy conservation, independence f
 
 ### Measured on the board
 
-DevKit V1 (ESP32-D0WD-V3) with an MPU6050 (`WHO_AM_I` 0x68), read from the once-a-second serial log over two runs of about one minute each:
+DevKit V1 (ESP32-D0WD-V3) with an MPU6050 (`WHO_AM_I` 0x68), read from the once-a-second serial log over three runs of about one minute each. The last run was made after the [optimization](#inference-optimization) below and gives the analysis time. The other values come from the first two runs.
 
 | Measurement | Result |
 |---|---|
-| Analysis time per 256 ms window | 1.1 ms typical, about 0.4 % of one core |
-| Longest logged pass, which included the flash write after learning | 6.6 ms, against a FIFO that holds 170 ms |
+| Analysis time per 256 ms window | 0.49 ms typical, about 0.2 % of one core |
+| Longest logged pass, which included the flash write after learning | 6.6 ms before the optimization, against a FIFO that holds 170 ms |
 | True sample rate | 1001.1 to 1001.4 Hz, and the frequency axis is corrected for it |
-| FIFO overflows | 0 |
+| FIFO overflows | 0 in all three runs |
 | Vibration level at rest, including sensor noise | 6 mg RMS |
 | Learning, from BOOT press to `HEALTHY` | 44 s |
 
@@ -171,6 +171,25 @@ While undisturbed the board scored about 0.1. Bursts of low-frequency movement r
 The OLED and the dashboard, opened on a phone over the board's own Wi-Fi, both showed the anomaly.
 
 Not yet tested: a real machine with a known fault.
+
+## Inference optimization
+
+Timed on the ESP32 at 240 MHz with the CPU cycle counter, median of 60 runs. The last row comes from the `dsp=` field that the firmware prints in its log.
+
+| Step | Before | After |
+|---|---|---|
+| FFT of the x and y axes, 512 points | 462 µs | 200 µs |
+| FFT of the z axis | 462 µs (512 points) | 85 µs (256 points) |
+| Complete window analysis, `vib_analyze()` | 1069 µs | 425 µs |
+| Analysis and scoring in the running firmware | 1103 µs | 492 µs |
+
+1. Radix-4 passes replace pairs of radix-2 passes. They need fewer multiplications and half as many trips through memory.
+2. The z axis used to be transformed as a complex signal with an empty imaginary part. It now goes through a transform of half the length and is rebuilt afterwards.
+3. Samples are written in bit-reversed order while the window function is applied, so there is no separate reordering pass.
+
+Moving the code to internal RAM did not change the typical time, and `-O3` was slightly slower at 428 µs, so neither is used.
+
+The results are the same as before. Run side by side on the board, the two versions differed by at most 0.001 % in the spectrum and 0.000003 in any feature. The earlier version is `main/vib.c` in commit `291c77b`.
 
 ## Troubleshooting
 

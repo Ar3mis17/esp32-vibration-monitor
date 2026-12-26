@@ -87,6 +87,34 @@ static void test_tone(void)
     CHECK(fabs(r.crest - sqrt(2)) < 0.02 && fabs(r.kurtosis - 1.5) < 0.02);
 }
 
+static void test_spectrum_matches_dft(void) // the fast transform against the plain definition
+{
+    vib_result_t r;
+    double axis[3][VIB_N], mean[3] = {0};
+    for (int i = 0; i < VIB_N; i++) {
+        buf[i] = (vib_sample_t){(float)(0.02 * gauss()), (float)(0.03 * gauss()), (float)(1 + 0.05 * gauss())};
+        const double v[3] = {buf[i].x, buf[i].y, buf[i].z};
+        for (int a = 0; a < 3; a++) {
+            axis[a][i] = v[a];
+            mean[a] += v[a] / VIB_N;
+        }
+    }
+    vib_analyze(buf, VIB_FS, &r);
+    for (int k = 1; k < VIB_BIN_HI; k++) {
+        double power = 0;
+        for (int a = 0; a < 3; a++) {
+            double re = 0, im = 0;
+            for (int i = 0; i < VIB_N; i++) {
+                double x = (axis[a][i] - mean[a]) * (0.5 - 0.5 * cos(2 * PI * i / VIB_N));
+                re += x * cos(2 * PI * k * i / VIB_N);
+                im -= x * sin(2 * PI * k * i / VIB_N);
+            }
+            power += 2 * (re * re + im * im) / (0.375 * VIB_N * VIB_N);
+        }
+        CHECK(fabs(r.spec[k] - power) < 1e-4 * power);
+    }
+}
+
 static void test_orientation(void) // the same motion along another direction must look the same
 {
     vib_result_t a, b;
@@ -233,6 +261,7 @@ int main(int argc, char **argv)
     test_unstable_baseline_rejected();
     test_detection();
     test_screen(argc > 1 ? argv[1] : NULL);
+    test_spectrum_matches_dft();
     puts("all tests passed");
     return 0;
 }
