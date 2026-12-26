@@ -79,7 +79,7 @@ static void vib_task(void *arg)
     static status_t s;
     vib_alarm_t alarm = {0};
     int fill = 0;
-    bool sensor_ok = false;
+    bool sensor_ok = false, missing_logged = false;
 
     app_get_status(&s);
     state_t mode = model_load(&model) ? ST_HEALTHY : ST_NO_MODEL; // resumes when the sensor answers
@@ -89,14 +89,17 @@ static void vib_task(void *arg)
     for (TickType_t wake = xTaskGetTickCount();; xTaskDelayUntil(&wake, pdMS_TO_TICKS(20))) {
         if (!sensor_ok) {
             if (mpu6050_init(bus) != ESP_OK) {
+                if (!missing_logged)
+                    ESP_LOGW(TAG, "MPU6050 not found on SDA=D21 SCL=D22, retrying");
+                missing_logged = true;
                 s.state = ST_NO_SENSOR;
                 publish(&s);
-                i2c_master_bus_reset(bus); // frees a slave left holding SDA low
                 vTaskDelay(pdMS_TO_TICKS(500));
                 wake = xTaskGetTickCount();
                 continue;
             }
             sensor_ok = true;
+            missing_logged = false;
             fill = 0;
             t0 = 0;
             if (mode == ST_LEARNING)
